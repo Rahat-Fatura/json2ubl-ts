@@ -34,6 +34,7 @@ type Layer =
     | 'doc:despatch'
     | 'doc:self-employed-voucher'
     | 'doc:producer-receipt'
+    | 'doc:expense-receipt'
     | 'calculator'
     | 'session'
     | 'leaf';
@@ -46,6 +47,7 @@ const LAYER_PREFIXES: ReadonlyArray<readonly [string, Layer]> = [
     ['documents/despatch-advice/', 'doc:despatch'],
     ['documents/self-employed-voucher/', 'doc:self-employed-voucher'],
     ['documents/producer-receipt/', 'doc:producer-receipt'],
+    ['documents/expense-receipt/', 'doc:expense-receipt'],
     ['calculator/', 'calculator'],
     ['session/', 'session'],
 ];
@@ -68,6 +70,7 @@ const RANK: Partial<Record<Layer, number>> = {
     'doc:despatch': 3,
     'doc:self-employed-voucher': 3,
     'doc:producer-receipt': 3,
+    'doc:expense-receipt': 3,
 };
 
 function layerOf(relative: string): Layer {
@@ -194,7 +197,7 @@ describe('katman bekçisi — documents/* → ubltr/ → ubl/', () => {
         expect(
             siblings,
             'documents/invoice · documents/despatch-advice · documents/self-employed-voucher · ' +
-                'documents/producer-receipt birbirinden bağımsızdır. Ortak ihtiyaç ' +
+                'documents/producer-receipt · documents/expense-receipt birbirinden bağımsızdır. Ortak ihtiyaç ' +
                 'ubltr/rules/shared ya da documents/shared altına İNER — yana geçmez.',
         ).toEqual([]);
     });

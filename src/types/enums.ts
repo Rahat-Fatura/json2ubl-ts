@@ -99,6 +99,24 @@ export enum ProducerReceiptTypeCode {
   MUSTAHSILMAKBUZ = 'MUSTAHSILMAKBUZ',
 }
 
+/** e-Gider Pusulası profil türleri — kendi ekseni (bkz. `ProducerReceiptProfileId`). */
+export enum ExpenseReceiptProfileId {
+  GIDERPUSULASI = 'GIDERPUSULASI',
+}
+
+/**
+ * e-Gider Pusulası belge tip kodları — kendi ekseni.
+ *
+ * Değerler `InvoiceTypeCode` ile aynı yazılır ama küme ayrıdır: pusulada yalnız
+ * bu ikisi vardır, fatura tipleri buraya sızmaz.
+ */
+export enum ExpenseReceiptTypeCode {
+  /** Vergiden muaf kişiden mal ya da hizmet alımı. */
+  SATIS = 'SATIS',
+  /** Nihai tüketicinin iadesi. */
+  IADE = 'IADE',
+}
+
 /** e-İrsaliye profil türleri */
 export enum DespatchProfileId {
   TEMELIRSALIYE = 'TEMELIRSALIYE',

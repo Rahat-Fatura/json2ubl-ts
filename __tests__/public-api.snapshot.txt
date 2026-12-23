@@ -6,7 +6,7 @@
 # Bir satırın KAYBOLMASI = tüketici derlemesinin kırılması. Bu dosyadaki
 # bir satırı silen commit, o kırılmayı BİLEREK yaptığını beyan etmiş olur.
 #
-# Toplam: 366 ad
+# Toplam: 369 ad
 value	ADDITIONAL_ITEM_ID_SCHEME_IDS	VariableDeclaration
 value	AMOUNT_IN_WORDS_NOTE_PATTERN	VariableDeclaration
 value	AMOUNT_IN_WORDS_PREFIX	VariableDeclaration
@@ -101,6 +101,8 @@ value	EXEMPTION_MAP	VariableDeclaration
 type	EmbeddedBinaryInput	InterfaceDeclaration
 type	ExchangeRateInput	InterfaceDeclaration
 type	ExemptionDefinition	InterfaceDeclaration
+value+type	ExpenseReceiptProfileId	EnumDeclaration
+value+type	ExpenseReceiptTypeCode	EnumDeclaration
 type	ExternalReferenceInput	InterfaceDeclaration
 type	FieldVisibility	InterfaceDeclaration
 type	FinancialAccountInput	InterfaceDeclaration
