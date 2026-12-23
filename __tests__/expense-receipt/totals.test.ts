@@ -316,8 +316,27 @@ describe('e-Gider Pusulası basit → ham eşleme', () => {
       ).counterparty.country;
 
     expect(countryOf({})).toBe('Türkiye');
+    // Form boş bıraktığı alanı boş metin olarak gönderir.
+    expect(countryOf({ country: '' })).toBe('Türkiye');
+    expect(countryOf({ country: ' ' })).toBe('Türkiye');
+    expect(countryOf({ country: 'KKTC' })).toBe('KKTC');
     expect(countryOf({ passportNumber: 'X0000001' })).toBeUndefined();
     expect(countryOf({ passportNumber: 'X0000001', country: 'Almanya' })).toBe('Almanya');
+  });
+
+  it('pasaportla birlikte verilen TCKN otherIdentityNumber`a yazılır, tek kimlikte alan yoktur', () => {
+    const personOf = (person: Partial<SimpleExpenseReceiptPersonInput>) =>
+      mapSimpleToExpenseReceiptInput(
+        receipt('IADE', [{ price: 100 }], { counterparty: { ...PERSON, ...person } }),
+      ).counterparty;
+
+    expect(personOf({ passportNumber: 'X0000001' })).toMatchObject({
+      identityScheme: 'PASAPORTNO',
+      identityNumber: 'X0000001',
+      otherIdentityNumber: '11111111110',
+    });
+    expect(personOf({})).not.toHaveProperty('otherIdentityNumber');
+    expect(personOf({ passportNumber: 'X0000001', taxNumber: '' })).not.toHaveProperty('otherIdentityNumber');
   });
 
   it('deliveryDate verilmezse düzenleme tarihi, verilirse kendisi', () => {

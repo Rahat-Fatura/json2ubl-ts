@@ -45,6 +45,8 @@ export const INCOME_TAX_WITHHOLDING_CODE = '0003';
 export interface ExpenseReceiptPersonInput extends AddressFields {
   identityScheme: 'TCKN' | 'PASAPORTNO';
   identityNumber: string;
+  /** Pasaportla birlikte verilen TCKN — XML'e yazılmaz, doğrulama ret eder. */
+  otherIdentityNumber?: string;
   firstName: string;
   familyName: string;
   taxOffice?: string;

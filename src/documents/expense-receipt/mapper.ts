@@ -155,13 +155,15 @@ function mapPerson(person: SimpleExpenseReceiptPersonInput): ExpenseReceiptPerso
   return {
     identityScheme: hasPassport ? 'PASAPORTNO' : 'TCKN',
     identityNumber: (hasPassport ? person.passportNumber : person.taxNumber) ?? '',
+    // İki kimlik birlikteyse TCKN sessizce düşmez; doğrulama ret eder.
+    ...(hasPassport && isNonEmpty(person.taxNumber) ? { otherIdentityNumber: person.taxNumber } : {}),
     ...splitPersonName(person.name ?? ''),
     streetName: person.address,
     citySubdivisionName: person.district,
     cityName: person.city,
     postalZone: person.zipCode,
     // Pasaportlunun ülkesi bilinmez; varsayılan yalnız TCKN'li kişidedir.
-    country: person.country ?? (hasPassport ? undefined : 'Türkiye'),
+    country: isNonEmpty(person.country) ? person.country : hasPassport ? undefined : 'Türkiye',
     taxOffice: person.taxOffice,
     telephone: person.phone,
     email: person.email,

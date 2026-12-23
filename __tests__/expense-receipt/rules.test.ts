@@ -100,6 +100,12 @@ describe('e-Gider Pusulası — kişi', () => {
       person({ country: undefined }),
     ],
     [
+      'TCKN ve pasaport birlikte ret: tek hata; boş TCKN sayılmaz',
+      passport({ taxNumber: '11111111110' }),
+      [identity],
+      passport({ taxNumber: '' }),
+    ],
+    [
       'getiren kişi aynı kurallarla denetlenir',
       patch(broughtRefund(), 'returnedBy', { taxNumber: '1', city: '' }),
       ['EXPENSE_RECEIPT_IDENTITY_INVALID returnedBy.identityNumber', 'MISSING_FIELD returnedBy.cityName'],
@@ -120,6 +126,15 @@ describe('e-Gider Pusulası — kişi', () => {
   it('kimlik numarası hata nesnesine yazılmaz', () => {
     const errors = validateExpenseReceipt(raw(person({ taxNumber: '9876543210' })));
     expect(JSON.stringify(errors)).not.toContain('9876543210');
+  });
+
+  it('iki kimlik birlikteyse build hata verir; buildUnsafe pasaportu yazar, TCKN`yi yazmaz', () => {
+    const input = passport({ taxNumber: '11111111110' });
+    const builder = new SimpleExpenseReceiptBuilder();
+    expect(() => builder.build(input)).toThrow('TCKN ve pasaport numarası birlikte verilemez; birini kaldırın');
+    const { xml } = builder.buildUnsafe(input);
+    expect(xml).toContain('X0000001');
+    expect(xml).not.toContain('11111111110');
   });
 });
 
@@ -195,6 +210,18 @@ describe('e-Gider Pusulası — kargo', () => {
       ],
     ),
     [
+      'VKN 9 hane ret, 11 hane kabul',
+      patch(cargoRefund(), 'cargo', { taxId: '123456789' }),
+      ['INVALID_FORMAT cargo.taxId'],
+      patch(cargoRefund(), 'cargo', { taxId: '12345678901' }),
+    ],
+    [
+      'VKN 12 hane ret, 10 hane kabul',
+      patch(cargoRefund(), 'cargo', { taxId: '123456789012' }),
+      ['INVALID_FORMAT cargo.taxId'],
+      patch(cargoRefund(), 'cargo', { taxId: '1234567890' }),
+    ],
+    [
       'kargo SMS ile onaylanamaz; kargosuz IADE`de SMS olur',
       patch(cargoRefund(), 'approval', { method: 'SMS' }),
       ['EXPENSE_RECEIPT_CARGO_REQUIRES_RETURN_CODE approval.method'],
@@ -236,6 +263,12 @@ describe('e-Gider Pusulası — onay', () => {
       approval({ provider: { name: 'Örnek Onay', taxId: '' } }),
       ['MISSING_FIELD approval.provider.taxId'],
       sale(),
+    ],
+    [
+      'sağlayıcı VKN`si harfli ret, 11 hane kabul',
+      approval({ provider: { name: 'Örnek Onay', taxId: '123456789A' } }),
+      ['INVALID_FORMAT approval.provider.taxId'],
+      approval({ provider: { name: 'Örnek Onay', taxId: '12345678901' } }),
     ],
     [
       'sağlayıcı hiç yok',

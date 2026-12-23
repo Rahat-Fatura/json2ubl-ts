@@ -32,7 +32,7 @@ import { validateParty } from '../../ubltr/rules/shared/common-validators';
 import { validateDocumentCurrency } from '../../ubltr/rules/shared/currency-rules';
 import { validateLineIdentity } from '../../ubltr/rules/shared/line-rules';
 import { missingField } from '../../ubltr/rules/validation-result';
-import { TCKN_REGEX } from '../../ubltr/vocabulary/constants';
+import { TCKN_REGEX, VKN_REGEX } from '../../ubltr/vocabulary/constants';
 import { isNonEmpty } from '../../utils/formatters';
 
 /** Kimliği bilinmeyen alıcıya kesilen faturadaki dolgu TCKN. */
@@ -114,13 +114,23 @@ export function validateExpenseReceiptPerson(
 
 /** Kişisel veri olduğu için numaranın kendisi hataya yazılmaz, uzunluğu yazılır. */
 function validateIdentity(
-  { identityScheme, identityNumber }: ExpenseReceiptPersonInput,
+  { identityScheme, identityNumber, otherIdentityNumber }: ExpenseReceiptPersonInput,
   path: string,
   placeholderAllowed: boolean,
 ): ValidationError[] {
   const at = `${path}.identityNumber`;
   const number = identityNumber ?? '';
   const length = `${number.length} karakter`;
+
+  if (isNonEmpty(otherIdentityNumber)) {
+    return [
+      reject(
+        'EXPENSE_RECEIPT_IDENTITY_INVALID',
+        at,
+        'TCKN ve pasaport numarası birlikte verilemez; birini kaldırın',
+      ),
+    ];
+  }
 
   if (identityScheme === 'TCKN') {
     if (!TCKN_REGEX.test(number)) {
@@ -166,6 +176,20 @@ function validateIdentity(
       'Kişi TCKN ya da pasaport numarasıyla tanımlanır; kimlik türünü düzeltin',
       'TCKN|PASAPORTNO',
       String(identityScheme),
+    ),
+  ];
+}
+
+/** Kargo ve sağlayıcı kimliği: VKN ya da TCKN. Boş değeri çağıran bildirir. */
+function validateTaxId(taxId: string | undefined, path: string): ValidationError[] {
+  if (!isNonEmpty(taxId) || VKN_REGEX.test(taxId) || TCKN_REGEX.test(taxId)) return [];
+  return [
+    reject(
+      'INVALID_FORMAT',
+      path,
+      'VKN 10, TCKN 11 rakam olmalıdır; numarayı düzeltin',
+      '10 ya da 11 rakam',
+      `${taxId.length} karakter`,
     ),
   ];
 }
@@ -235,6 +259,7 @@ function validateReturnOnly(input: ExpenseReceiptInput): ValidationError[] {
         ),
       );
     }
+    errors.push(...validateTaxId(cargo.taxId, 'cargo.taxId'));
   }
 
   return errors;
@@ -275,6 +300,7 @@ function validateApproval(
   if (!isNonEmpty(approval.provider?.taxId)) {
     errors.push(missingField('approval.provider.taxId', "Onay kodunu üreten sağlayıcının VKN'si eksik; VKN girin"));
   }
+  errors.push(...validateTaxId(approval.provider?.taxId, 'approval.provider.taxId'));
 
   return errors;
 }
