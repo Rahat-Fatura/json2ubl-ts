@@ -18,6 +18,8 @@ import type {
   SimpleExpenseReceiptPersonInput,
 } from '../../src/documents/expense-receipt/simple-input';
 import { ExpenseReceiptProfileId, ExpenseReceiptTypeCode } from '../../src/types/enums';
+import { calculateDocument } from '../../src/calculator/document-calculator';
+import { formatDecimal } from '../../src/utils/formatters';
 
 // Bütün kimlik ve adlar uydurmadır.
 const ISSUER = {
@@ -169,13 +171,60 @@ describe('e-Gider Pusulası hesap zinciri', () => {
     });
   });
 
-  it('stopaj oranı açıkça 0 verilirse 0003 satırı yazılır, verilmezse yazılmaz', () => {
+  it('0003 yalnız oran 0`dan büyükse yazılır; açık 0 "stopaj yok" demektir', () => {
     const { lines } = calculateExpenseReceipt(
-      receipt('SATIS', [{ price: 100, incomeTaxWithholdingPercent: 0 }, { price: 100 }]),
+      receipt('SATIS', [
+        { price: 100, incomeTaxWithholdingPercent: 0 },
+        { price: 100 },
+        { price: 100, incomeTaxWithholdingPercent: 0.5 },
+      ]),
     );
 
-    expect(lines[0].taxes.map(t => t.code)).toEqual(['0015', '0003']);
-    expect(lines[1].taxes.map(t => t.code)).toEqual(['0015']);
+    expect(lines.map(line => line.taxes.map(t => t.code))).toEqual([['0015'], ['0015'], ['0015', '0003']]);
+  });
+
+  // İade edilen faturanın tamamı pusulada aynı ödeneceği vermelidir.
+  it.each([
+    [
+      'kuruşlu',
+      [
+        { quantity: 3, price: 33.33, vatPercent: 1 },
+        { quantity: 7, price: 14.29, vatPercent: 10, allowancePercent: 5 },
+        { quantity: 1, price: 0.05, vatPercent: 20 },
+      ],
+    ],
+    [
+      'iskontolu',
+      [
+        { quantity: 1, price: 999.99, vatPercent: 20, allowancePercent: 33 },
+        { quantity: 2, price: 49.95, vatPercent: 10, allowancePercent: 12.5 },
+        { quantity: 11, price: 8.17, vatPercent: 1, allowancePercent: 7 },
+      ],
+    ],
+    [
+      'yarım kuruş sınırında',
+      [
+        { quantity: 1.5, price: 0.67, vatPercent: 20 },
+        { quantity: 0.333, price: 125.75, vatPercent: 10 },
+        { quantity: 5, price: 2.01, vatPercent: 1, allowancePercent: 50 },
+        { quantity: 1, price: 10.125, vatPercent: 20, allowancePercent: 15 },
+      ],
+    ],
+  ])('aynı satırlarla fatura ve pusula aynı ödeneceği verir: %s', (_name, lines) => {
+    const expenseReceipt = calculateExpenseReceipt(receipt('IADE', lines));
+    const invoice = calculateDocument({
+      sender: ISSUER,
+      customer: { taxNumber: '11111111110', name: 'Ayşe Nur Örnek', address: 'Örnek', district: 'Kadıköy', city: 'İstanbul' },
+      lines: lines.map(({ vatPercent, ...line }) => ({ name: 'Ürün', kdvPercent: vatPercent, ...line })),
+    });
+
+    // XML'in yazdığı biçimle karşılaştırılır.
+    expect(expenseReceipt.lines.map(l => formatDecimal(l.lineExtensionAmount))).toEqual(
+      invoice.calculatedLines.map(l => formatDecimal(l.lineExtensionAmount)),
+    );
+    expect(formatDecimal(expenseReceipt.totals.vatTotalAmount)).toBe(formatDecimal(invoice.taxes.taxTotal));
+    expect(formatDecimal(expenseReceipt.totals.payableAmount)).toBe(formatDecimal(invoice.monetary.payableAmount));
+    expect(expenseReceipt.totals.payableAmount).toBeGreaterThan(0);
   });
 });
 
@@ -258,6 +307,17 @@ describe('e-Gider Pusulası basit → ham eşleme', () => {
       firstName: 'Ayşe Nur',
       familyName: 'Örnek',
     });
+  });
+
+  it('ülke varsayılanı yalnız TCKN`li kişide Türkiye; pasaportluda boş kalır', () => {
+    const countryOf = (person: Partial<SimpleExpenseReceiptPersonInput>) =>
+      mapSimpleToExpenseReceiptInput(
+        receipt('IADE', [{ price: 100 }], { counterparty: { ...PERSON, ...person } }),
+      ).counterparty.country;
+
+    expect(countryOf({})).toBe('Türkiye');
+    expect(countryOf({ passportNumber: 'X0000001' })).toBeUndefined();
+    expect(countryOf({ passportNumber: 'X0000001', country: 'Almanya' })).toBe('Almanya');
   });
 
   it('deliveryDate verilmezse düzenleme tarihi, verilirse kendisi', () => {

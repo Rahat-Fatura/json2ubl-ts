@@ -160,8 +160,8 @@ function mapPerson(person: SimpleExpenseReceiptPersonInput): ExpenseReceiptPerso
     citySubdivisionName: person.district,
     cityName: person.city,
     postalZone: person.zipCode,
-    // Ülke varsayılanı `mapSimpleParty` ile aynı.
-    country: person.country ?? 'Türkiye',
+    // Pasaportlunun ülkesi bilinmez; varsayılan yalnız TCKN'li kişidedir.
+    country: person.country ?? (hasPassport ? undefined : 'Türkiye'),
     taxOffice: person.taxOffice,
     telephone: person.phone,
     email: person.email,
@@ -188,10 +188,11 @@ function calculateReceiptLine(
   });
 
   const vat = tax(VAT_CODE, KDV_TAX_NAME, line.vatPercent ?? 0);
-  // Açıkça verilen 0 "stopaj yok" değildir; %0 satırı yazılır (e-MM ile aynı).
+  // Açıkça verilen 0 "stopaj yok" demektir; e-MM'deki gibi %0 satırı yazılmaz.
+  const withholdingPercent = line.incomeTaxWithholdingPercent ?? 0;
   const withholding =
-    typeof line.incomeTaxWithholdingPercent === 'number'
-      ? tax(INCOME_TAX_WITHHOLDING_CODE, withholdingName(), line.incomeTaxWithholdingPercent)
+    withholdingPercent > 0
+      ? tax(INCOME_TAX_WITHHOLDING_CODE, withholdingName(), withholdingPercent)
       : undefined;
 
   return {
