@@ -79,17 +79,19 @@ export function calculateExpenseReceipt(simple: SimpleExpenseReceiptInput): Calc
   let vatTotal = 0;
   let withholdingTotal = 0;
   let allowanceTotal = 0;
+  let payableAmount = 0;
 
   for (const line of lines) {
     grossAmount += line.lineExtensionAmount;
     vatTotal += line.vatTotal;
     withholdingTotal += line.withholdingTotal;
     allowanceTotal += line.allowanceObject.amount;
+    payableAmount += line.lineExtensionAmount + line.vatTotal - line.withholdingTotal;
   }
 
   return {
     lines,
-    totals: expenseReceiptTotals({ grossAmount, vatTotal, withholdingTotal, allowanceTotal }),
+    totals: expenseReceiptTotals({ grossAmount, vatTotal, withholdingTotal, allowanceTotal, payableAmount }),
   };
 }
 
@@ -110,8 +112,9 @@ export function mapSimpleToExpenseReceiptInput(
     issueDate,
     issueTime,
     currencyCode,
-    issuer: mapSimpleParty(simple.issuer),
-    counterparty: mapPerson(simple.counterparty),
+    // Taraf hiç verilmediyse çökmek yerine doğrulama eksik alanları bildirir.
+    issuer: mapSimpleParty(simple.issuer ?? {}),
+    counterparty: mapPerson(simple.counterparty ?? {}),
     actualDeliveryDate: isNonEmpty(simple.deliveryDate) ? simple.deliveryDate : issueDate,
     taxTotal: buildDocumentTaxTotal(calc),
     legalMonetaryTotal: {
@@ -265,7 +268,8 @@ function buildLine(
 
   if (isNonEmpty(line.note)) result.notes = [line.note];
 
-  if (calculated.allowanceObject.amount > 0) {
+  // Negatif iskonto da taşınır: düşürülseydi tutarı artırır ama belgede görünmezdi.
+  if (calculated.allowanceObject.amount !== 0) {
     result.allowanceCharges = [
       {
         chargeIndicator: false,

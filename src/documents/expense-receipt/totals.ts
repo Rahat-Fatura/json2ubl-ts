@@ -22,6 +22,11 @@ export interface ExpenseReceiptAmountChain {
   withholdingTotal: number;
   /** Σ satır iskontosu. */
   allowanceTotal: number;
+  /**
+   * Σ (satır tutarı + KDV − stopaj). Fatura da satır satır toplar; ara toplamlardan
+   * hesaplamak yarım kuruş sınırında faturadan 1 kuruş farklı sonuç verir.
+   */
+  payableAmount: number;
 }
 
 /** Zincirin çözülmüş hâli. */
@@ -41,16 +46,15 @@ export interface ExpenseReceiptTotals {
 
 /** Zinciri çözer. Yuvarlama yapmaz — biçimlendirme serileştiricinin işidir. */
 export function expenseReceiptTotals(chain: ExpenseReceiptAmountChain): ExpenseReceiptTotals {
-  const { grossAmount, vatTotal, withholdingTotal, allowanceTotal } = chain;
-  const payable = grossAmount + vatTotal - withholdingTotal;
+  const { grossAmount, vatTotal, withholdingTotal, allowanceTotal, payableAmount } = chain;
 
   return {
     lineExtensionAmount: grossAmount,
     // Belge seviyesi iskonto üretilmez → TaxExclusive ≡ LineExtension.
     taxExclusiveAmount: grossAmount,
-    taxInclusiveAmount: payable,
+    taxInclusiveAmount: payableAmount,
     allowanceTotalAmount: allowanceTotal,
-    payableAmount: payable,
+    payableAmount,
     taxTotalAmount: vatTotal + withholdingTotal,
     vatTotalAmount: vatTotal,
     withholdingTotalAmount: withholdingTotal,

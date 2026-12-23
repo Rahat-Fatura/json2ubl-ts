@@ -295,7 +295,7 @@ export const ExpenseReceiptSessionPaths = {
   returnReferenceDate: 'returnReference.date',
 
   /**
-   * VKN/TCKN.
+   * VKN — 10 hane (rapor şeması TCKN kabul etmez).
    * Expected type: string
    */
   cargoTaxId: 'cargo.taxId',
@@ -403,7 +403,7 @@ export const ExpenseReceiptSessionPaths = {
   approvalProviderName: 'approval.provider.name',
 
   /**
-   * VKN/TCKN.
+   * VKN — 10 hane (rapor şeması TCKN kabul etmez).
    * Expected type: string
    */
   approvalProviderTaxId: 'approval.provider.taxId',

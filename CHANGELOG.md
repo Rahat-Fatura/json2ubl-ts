@@ -18,6 +18,8 @@ Tüm önemli değişiklikler bu dosyada belgelenir. Format [Keep a Changelog](ht
   `_RETURN_REFERENCE_REQUIRED`, `_RETURN_REFERENCE_MULTIPLE`, `_FIELD_NOT_ALLOWED`,
   `_CARGO_INCOMPLETE`, `_CARGO_REQUIRES_RETURN_CODE`, `_APPROVAL_REQUIRED`,
   `_APPROVAL_METHOD_NOT_ALLOWED`, `_VAT_AND_WITHHOLDING`.
+- Miktar sıfırdan büyük, fiyat negatif olmayan, iskonto ve oranlar 0–100 arasında olmalıdır.
+  Kargo firması ve onay sağlayıcısı 10 haneli VKN ile tanımlanır.
 
 ### Bilinen durum
 

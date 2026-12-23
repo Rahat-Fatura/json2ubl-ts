@@ -210,14 +210,14 @@ describe('e-Gider Pusulası — kargo', () => {
       ],
     ),
     [
-      'VKN 9 hane ret, 11 hane kabul',
+      'VKN 9 hane ret, 10 hane kabul',
       patch(cargoRefund(), 'cargo', { taxId: '123456789' }),
       ['INVALID_FORMAT cargo.taxId'],
-      patch(cargoRefund(), 'cargo', { taxId: '12345678901' }),
+      patch(cargoRefund(), 'cargo', { taxId: '0123456789' }),
     ],
     [
-      'VKN 12 hane ret, 10 hane kabul',
-      patch(cargoRefund(), 'cargo', { taxId: '123456789012' }),
+      'TCKN (11 hane) ret: rapor yalnız VKN taşır',
+      patch(cargoRefund(), 'cargo', { taxId: '12345678901' }),
       ['INVALID_FORMAT cargo.taxId'],
       patch(cargoRefund(), 'cargo', { taxId: '1234567890' }),
     ],
@@ -265,10 +265,16 @@ describe('e-Gider Pusulası — onay', () => {
       sale(),
     ],
     [
-      'sağlayıcı VKN`si harfli ret, 11 hane kabul',
+      'sağlayıcı VKN`si harfli ret, 10 hane kabul',
       approval({ provider: { name: 'Örnek Onay', taxId: '123456789A' } }),
       ['INVALID_FORMAT approval.provider.taxId'],
+      approval({ provider: { name: 'Örnek Onay', taxId: '0123456789' } }),
+    ],
+    [
+      'sağlayıcı TCKN`si (11 hane) ret',
       approval({ provider: { name: 'Örnek Onay', taxId: '12345678901' } }),
+      ['INVALID_FORMAT approval.provider.taxId'],
+      sale(),
     ],
     [
       'sağlayıcı hiç yok',
@@ -294,9 +300,41 @@ describe('e-Gider Pusulası — vergi ve kalemler', () => {
     ],
     ['negatif KDV oranı', taxed(-1, 0), [`INVALID_VALUE ${rows}[0].percent`], taxed(0, 0)],
     ['negatif stopaj oranı', taxed(0, -10), [`INVALID_VALUE ${rows}[1].percent`], taxed(0, 0.5)],
+    ['stopaj oranı 100`ü aşamaz', taxed(0, 100.01), [`INVALID_VALUE ${rows}[1].percent`], taxed(0, 100)],
     ['kalemsiz belge: tek hata', sale({ lines: [] }), ['MISSING_FIELD lines'], sale()],
     ['kalem adı boş', withLine(sale(), { name: '' }), ['MISSING_FIELD lines[0].item.name'], withLine(sale(), {})],
   ]);
+
+  // Tek kusur tek hatadır: bozuk miktarın vergiye ve toplama yansıması ayrıca bildirilmez.
+  const odd = (line: object) => withLine(refund(), { vatPercent: 20, ...line } as Partial<SimpleExpenseReceiptLineInput>);
+  const quantity = ['INVALID_VALUE lines[0].creditedQuantity'];
+  const price = ['INVALID_VALUE lines[0].price.priceAmount'];
+  const allowance = ['INVALID_VALUE lines[0].allowanceCharges[0].amount'];
+  checkCases([
+    ['miktar negatif', odd({ quantity: -1 }), quantity, odd({ quantity: 0.001 })],
+    ['miktar 0', odd({ quantity: 0 }), quantity, odd({ quantity: 1 })],
+    ['miktar yok', odd({ quantity: undefined }), quantity, odd({})],
+    ['miktar null', odd({ quantity: null }), quantity, odd({})],
+    ['miktar metin', odd({ quantity: '2' }), quantity, odd({ quantity: 2 })],
+    ['miktar NaN', odd({ quantity: Number.NaN }), quantity, odd({})],
+    ['fiyat negatif, bedelsiz kalem kabul', odd({ price: -10 }), price, odd({ price: 0 })],
+    ['fiyat null', odd({ price: null }), price, odd({})],
+    ['iskonto 100`ü aşamaz', odd({ allowancePercent: 150 }), allowance, odd({ allowancePercent: 100 })],
+    ['iskonto negatif: tutar sessizce artmaz', odd({ allowancePercent: -10 }), allowance, odd({ allowancePercent: 0 })],
+  ]);
+
+  it.each([-1, Number.NaN, undefined])('ham girdide ödenecek tutar %s ret edilir', payableAmount => {
+    const input = raw(sale());
+    const legalMonetaryTotal = { ...input.legalMonetaryTotal, payableAmount: payableAmount as number };
+    expect(problems({ ...input, legalMonetaryTotal })).toEqual(['INVALID_VALUE legalMonetaryTotal.payableAmount']);
+  });
+
+  it.each([{}, { issuer: null, counterparty: null }])('taraf hiç yoksa çökmez, hata listesi döner: %o', given => {
+    const found = problems(raw(given as SimpleExpenseReceiptInput));
+    expect(found).toContain('MISSING_FIELD lines');
+    expect(found.some(p => p.endsWith(' issuer.vknTckn'))).toBe(true);
+    expect(found).toContain('EXPENSE_RECEIPT_IDENTITY_INVALID counterparty.identityNumber');
+  });
 
   it('vergi toplamı alt toplamların toplamıdır; kuruş altı fark kabul', () => {
     const input = raw(refund());

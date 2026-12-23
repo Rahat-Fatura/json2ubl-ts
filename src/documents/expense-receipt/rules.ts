@@ -15,6 +15,7 @@ import type { ValidationError } from '../../errors/ubl-build-error';
 import type { BillingReferenceInput } from '../../types/common';
 import type {
   ExpenseReceiptInput,
+  ExpenseReceiptLineInput,
   ExpenseReceiptPersonInput,
   ExpenseReceiptTaxTotalInput,
 } from './input';
@@ -180,15 +181,15 @@ function validateIdentity(
   ];
 }
 
-/** Kargo ve sağlayıcı kimliği: VKN ya da TCKN. Boş değeri çağıran bildirir. */
+/** Kargo ve sağlayıcı kimliği: rapor şeması ikisinde de VKN ister. Boş değeri çağıran bildirir. */
 function validateTaxId(taxId: string | undefined, path: string): ValidationError[] {
-  if (!isNonEmpty(taxId) || VKN_REGEX.test(taxId) || TCKN_REGEX.test(taxId)) return [];
+  if (!isNonEmpty(taxId) || VKN_REGEX.test(taxId)) return [];
   return [
     reject(
       'INVALID_FORMAT',
       path,
-      'VKN 10, TCKN 11 rakam olmalıdır; numarayı düzeltin',
-      '10 ya da 11 rakam',
+      'Firma VKN ile tanımlanır (10 rakam); numarayı düzeltin',
+      '10 rakam',
       `${taxId.length} karakter`,
     ),
   ];
@@ -355,13 +356,22 @@ function validateLines(input: ExpenseReceiptInput): ValidationError[] {
   const isReturn = input.receiptTypeCode === ExpenseReceiptTypeCode.IADE;
   const errors: ValidationError[] = [];
   const lineTaxErrors: ValidationError[] = [];
+  const badAmounts: ValidationError[] = [];
 
   lines.forEach((line, i) => {
     const at = `lines[${i}]`;
     errors.push(...validateLineIdentity(line, at));
+    const amountErrors = validateLineAmounts(line, at);
+    if (amountErrors.length > 0) {
+      // Bozuk miktar vergiye ve toplama da yansır; kusur bir kez, kaynağında bildirilir.
+      badAmounts.push(...amountErrors);
+      return;
+    }
     errors.push(...validateTaxSum(line.taxTotal, `${at}.taxTotal`));
     lineTaxErrors.push(...validateTaxSubtotals(line.taxTotal, `${at}.taxTotal`, isReturn));
   });
+
+  if (badAmounts.length > 0) return [...errors, ...badAmounts, ...lineTaxErrors];
 
   errors.push(...validateTaxSum(input.taxTotal, 'taxTotal'));
   // Belge alt toplamları kalemlerden türer: kalemdeki kusur belgede tekrarlanmaz.
@@ -388,7 +398,49 @@ function validateLines(input: ExpenseReceiptInput): ValidationError[] {
     }
   }
 
+  // Basit girdide kalem denetimleri bunu zaten sağlar; ham girdide toplamı çağıran verir.
+  const payable = input.legalMonetaryTotal?.payableAmount;
+  if (errors.length === 0 && (!Number.isFinite(payable) || payable < 0)) {
+    errors.push(
+      reject(
+        'INVALID_VALUE',
+        'legalMonetaryTotal.payableAmount',
+        'Ödenecek tutar sıfır ya da pozitif bir sayı olmalıdır',
+        '>= 0',
+        String(payable),
+      ),
+    );
+  }
+
   return errors;
+}
+
+/** Miktar, fiyat ve iskonto: satır başına en çok bir hata. */
+function validateLineAmounts(line: ExpenseReceiptLineInput, at: string): ValidationError[] {
+  const { creditedQuantity } = line;
+  if (!Number.isFinite(creditedQuantity) || creditedQuantity <= 0) {
+    return [
+      reject('INVALID_VALUE', `${at}.creditedQuantity`, 'Miktar sıfırdan büyük bir sayı olmalıdır', '> 0', String(creditedQuantity)),
+    ];
+  }
+  const priceAmount = line.price?.priceAmount;
+  if (!Number.isFinite(priceAmount) || priceAmount < 0) {
+    return [
+      reject('INVALID_VALUE', `${at}.price.priceAmount`, 'Birim fiyat sıfır ya da pozitif bir sayı olmalıdır', '>= 0', String(priceAmount)),
+    ];
+  }
+  const badAllowance = (line.allowanceCharges ?? []).findIndex(({ amount }) => !Number.isFinite(amount) || amount < 0);
+  if (badAllowance >= 0 || !Number.isFinite(line.lineExtensionAmount) || line.lineExtensionAmount < 0) {
+    return [
+      reject(
+        'INVALID_VALUE',
+        `${at}.allowanceCharges[${Math.max(badAllowance, 0)}].amount`,
+        'İskonto negatif olamaz ve satır tutarını aşamaz; iskonto oranını 0 ile 100 arasında verin',
+        '0-100',
+      ),
+    ];
+  }
+  return [];
 }
 
 /** Vergi toplamı doludur ve alt toplamların toplamına eşittir. */
@@ -446,9 +498,9 @@ function validateTaxSubtotals(
         ),
       ];
     }
-    if (percent !== undefined && percent < 0) {
+    if (percent !== undefined && !(percent >= 0 && percent <= 100)) {
       return [
-        reject('INVALID_VALUE', `${at}.percent`, 'Vergi oranı negatif olamaz; oranı düzeltin', '>= 0', String(percent)),
+        reject('INVALID_VALUE', `${at}.percent`, 'Vergi oranı 0 ile 100 arasında olmalıdır; oranı düzeltin', '0-100', String(percent)),
       ];
     }
     if (!Number.isFinite(taxAmount) || taxAmount < 0) {

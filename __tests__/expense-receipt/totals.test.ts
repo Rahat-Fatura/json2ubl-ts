@@ -158,7 +158,13 @@ describe('e-Gider Pusulası hesap zinciri', () => {
 
   it('zincir: TaxInclusive ile Payable aynı sayıdır, TaxTotal iki verginin toplamıdır', () => {
     expect(
-      expenseReceiptTotals({ grossAmount: 1000, vatTotal: 200, withholdingTotal: 50, allowanceTotal: 25 }),
+      expenseReceiptTotals({
+        grossAmount: 1000,
+        vatTotal: 200,
+        withholdingTotal: 50,
+        allowanceTotal: 25,
+        payableAmount: 1150,
+      }),
     ).toEqual({
       lineExtensionAmount: 1000,
       taxExclusiveAmount: 1000,
@@ -210,6 +216,13 @@ describe('e-Gider Pusulası hesap zinciri', () => {
         { quantity: 1, price: 10.125, vatPercent: 20, allowancePercent: 15 },
       ],
     ],
+    [
+      'toplama sırası kuruşu değiştirir',
+      [
+        { quantity: 1, price: 766.35, vatPercent: 10 },
+        { quantity: 3, price: 354, vatPercent: 20 },
+      ],
+    ],
   ])('aynı satırlarla fatura ve pusula aynı ödeneceği verir: %s', (_name, lines) => {
     const expenseReceipt = calculateExpenseReceipt(receipt('IADE', lines));
     const invoice = calculateDocument({
@@ -225,6 +238,30 @@ describe('e-Gider Pusulası hesap zinciri', () => {
     expect(formatDecimal(expenseReceipt.totals.vatTotalAmount)).toBe(formatDecimal(invoice.taxes.taxTotal));
     expect(formatDecimal(expenseReceipt.totals.payableAmount)).toBe(formatDecimal(invoice.monetary.payableAmount));
     expect(expenseReceipt.totals.payableAmount).toBeGreaterThan(0);
+  });
+
+  it('20.000 karışık KDV`li belgede fatura ile pusulanın yazdırılan ödeneceği aynıdır', () => {
+    // Tohumu sabit üreteç: koşudan koşuya aynı belgeler.
+    let seed = 20261223;
+    const next = (max: number) => (seed = (seed * 48271) % 2147483647) % max;
+    const differing: string[] = [];
+
+    for (let i = 0; i < 20_000; i++) {
+      const lines = Array.from({ length: 2 + next(4) }, () => ({
+        quantity: 1 + next(5),
+        price: (1 + next(200_000)) / 100,
+        vatPercent: [0, 1, 10, 20][next(4)],
+        allowancePercent: [0, 0, 10, 12.5][next(4)],
+      }));
+      const receiptPayable = calculateExpenseReceipt(receipt('IADE', lines)).totals.payableAmount;
+      const invoicePayable = calculateDocument({
+        sender: ISSUER,
+        customer: { taxNumber: '11111111110', name: 'Ayşe Nur Örnek', address: 'Örnek', district: 'Kadıköy', city: 'İstanbul' },
+        lines: lines.map(({ vatPercent, ...line }) => ({ name: 'Ürün', kdvPercent: vatPercent, ...line })),
+      }).monetary.payableAmount;
+      if (formatDecimal(receiptPayable) !== formatDecimal(invoicePayable)) differing.push(JSON.stringify(lines));
+    }
+    expect(differing).toEqual([]);
   });
 });
 

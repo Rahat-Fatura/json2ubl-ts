@@ -58,7 +58,7 @@ export interface SimpleExpenseReceiptReturnReferenceInput {
 
 /** İadeyi taşıyan kargo firması. */
 export interface SimpleExpenseReceiptCargoInput {
-  /** VKN/TCKN. */
+  /** VKN — 10 hane (rapor şeması TCKN kabul etmez). */
   taxId: string;
   /** Unvan. */
   name: string;
@@ -74,7 +74,7 @@ export interface SimpleExpenseReceiptCargoInput {
 export interface SimpleExpenseReceiptProviderInput {
   /** Unvan. */
   name: string;
-  /** VKN/TCKN. */
+  /** VKN — 10 hane (rapor şeması TCKN kabul etmez). */
   taxId: string;
 }
 
