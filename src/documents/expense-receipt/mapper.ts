@@ -189,9 +189,10 @@ function calculateReceiptLine(
 
   const vat = tax(VAT_CODE, KDV_TAX_NAME, line.vatPercent ?? 0);
   // Açıkça verilen 0 "stopaj yok" demektir; e-MM'deki gibi %0 satırı yazılmaz.
+  // Negatif oran sessizce düşmez, taşınır ve doğrulamada ret edilir.
   const withholdingPercent = line.incomeTaxWithholdingPercent ?? 0;
   const withholding =
-    withholdingPercent > 0
+    withholdingPercent !== 0
       ? tax(INCOME_TAX_WITHHOLDING_CODE, withholdingName(), withholdingPercent)
       : undefined;
 

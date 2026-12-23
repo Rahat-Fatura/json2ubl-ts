@@ -34,7 +34,7 @@ export interface SimpleExpenseReceiptPersonInput {
   district: string;
   /** İl — zorunlu, varsayılanı yoktur. */
   city: string;
-  /** Ülke — varsayılan "Türkiye". */
+  /** Ülke — TCKN'li kişide varsayılan "Türkiye"; pasaportluda zorunlu. */
   country?: string;
   /** Posta kodu. */
   zipCode?: string;

@@ -38,7 +38,7 @@ export type ExpenseReceiptTaxTypeCode = (typeof EXPENSE_RECEIPT_TAX_TYPE_CODES)[
 
 /** KDV — her satırda yazılır, oran verilmezse %0. */
 export const VAT_CODE = '0015';
-/** Gelir vergisi stopajı (GVK 94/13) — yalnız oran verilince yazılır. */
+/** Gelir vergisi stopajı (GVK 94/13) — yalnız SATIS'ta; oran 0 ya da boşsa yazılmaz. */
 export const INCOME_TAX_WITHHOLDING_CODE = '0003';
 
 /** Gerçek kişi. Pasaportluda da ad soyad taşınır; bu yüzden `PartyInput` değildir. */

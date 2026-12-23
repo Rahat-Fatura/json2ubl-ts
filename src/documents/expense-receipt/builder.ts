@@ -1,6 +1,7 @@
 import type { BuilderOptions } from '../../types/builder-options';
 import type { ValidationError } from '../../errors/ubl-build-error';
 import type { ExpenseReceiptInput } from './input';
+import { validateExpenseReceipt } from './rules';
 import { serializeExpenseReceipt } from './shape';
 import { UblDocumentBuilder } from '../shared/builder-base';
 
@@ -26,8 +27,7 @@ export class ExpenseReceiptBuilder extends UblDocumentBuilder<ExpenseReceiptInpu
     );
   }
 
-  /** Belge kuralları henüz bağlı değildir; `rules.ts` ile gelecek. */
-  protected runValidation(_input: ExpenseReceiptInput): ValidationError[] {
-    return [];
+  protected runValidation(input: ExpenseReceiptInput): ValidationError[] {
+    return validateExpenseReceipt(input);
   }
 }
