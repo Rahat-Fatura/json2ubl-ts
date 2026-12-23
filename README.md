@@ -16,6 +16,7 @@ Listeleri v1.43** kurallarını hedefler (yürürlük 14.09.2026). İki katmanl�
 | e-İrsaliye | `DespatchBuilder` · `DespatchSession` | `DespatchAdvice` |
 | **e-SMM** — Serbest Meslek Makbuzu (v5.0.0) | `SimpleSelfEmployedVoucherBuilder` · `SelfEmployedVoucherSession` | `Invoice` |
 | **e-MM** — Müstahsil Makbuzu (v5.0.0) | `SimpleProducerReceiptBuilder` · `ProducerReceiptSession` | `CreditNote` |
+| **e-Gider Pusulası** (v5.4.0) | `SimpleExpenseReceiptBuilder` · `ExpenseReceiptSession` | `CreditNote` |
 
 Her belge tipi aynı üç katmanı taşır: `Simple*` (girdi eşleme) → hesaplayıcı →
 seri hâle getirici; ve her biri kendi `*Session` sınıfıyla reaktif olarak da
@@ -31,6 +32,7 @@ sürülebilir.
 - **20+ Fatura Tipi**: SATIS, IADE, TEVKIFAT, ISTISNA, OZELMATRAH, IHRACKAYITLI, SGK, KOMISYONCU, KONAKLAMAVERGISI, TEKNOLOJIDESTEK, YTB* vb.
 - **3 İrsaliye Profili**: TEMELIRSALIYE, HKSIRSALIYE, IDISIRSALIYE
 - **e-SMM + e-MM (v5.0.0)**: Serbest meslek makbuzu ve müstahsil makbuzu, faturayla ORTAK gövde üzerinden → [§9](#9-e-smm--serbest-meslek-makbuzu-v500) · [§10](#10-e-mm--müstahsil-makbuzu-v500)
+- **e-Gider Pusulası (v5.4.0)**: Vergiden muaf kişiden alım (`SATIS`) ve tüketiciden iade (`IADE`), onay kodu ve sağlayıcı bilgisiyle → [§11](#11-e-gider-pusulası-v540)
 - **HKS masraf düzlemi (v5.0.0)**: Komisyoncu faturasının belge düzeyi masraf kalemleri (`documentAllowanceCharges`, 18 kapalı kod) → [§5](#hks-masraf-düzlemi-v500)
 - **3 Katmanlı Validasyon**: Ortak + Tip-bazlı + Profil-bazlı + Çapraz matris
 - **53 Schematron Kuralı**: Tam uyumluluk (UBL-TR Common + Main Schematron)
@@ -1136,6 +1138,51 @@ const { xml } = new SimpleProducerReceiptBuilder({ prettyPrint: true }).build({
 
 > **Kapsam sınırı** — kütüphane yalnız belge XML'ini üretir. SMS doğrulama,
 > GİB'e gönderim ve e-Arşiv raporlaması kütüphane dışıdır ([§8](#8-sorumluluk-matrisi)).
+
+## 11. e-Gider Pusulası (v5.4.0)
+
+Vergiden muaf kişiden yapılan alımda (`SATIS`) ya da fatura düzenleyemeyen kişinin
+iadesinde (`IADE`) işletmenin düzenlediği belge. Kök `CreditNote`, `ProfileID =
+GIDERPUSULASI`, `CustomizationID = TR1.2.1`.
+
+```typescript
+import { SimpleExpenseReceiptBuilder } from 'json2ubl-ts';
+
+const { xml } = new SimpleExpenseReceiptBuilder({ validationLevel: 'strict' }).build({
+  type: 'IADE',
+  documentNumber: 'EGP2026000000001',
+  datetime: '2026-12-20T10:30:00',
+  issuer: {                                    // belgeyi DÜZENLEYEN işletme
+    taxNumber: '1234567890', name: 'Örnek Ticaret A.Ş.',
+    address: 'Örnek Cad. No:1', district: 'Çankaya', city: 'Ankara',
+    taxOffice: 'Örnek',
+  },
+  counterparty: {                              // malı satan ya da iade eden KİŞİ
+    taxNumber: '11111111110', name: 'Ayşe Nur Örnek', phone: '5000000001',
+    district: 'Kadıköy', city: 'İstanbul',
+  },
+  returnReference: { kind: 'EARSIV_FATURA', number: 'ABC2026000000042', date: '2026-12-01' },
+  approval: {                                  // kişinin onayı
+    method: 'SMS', code: '482913',
+    provider: { name: 'Örnek Mesaj A.Ş.', taxId: '1111111111' },
+  },
+  lines: [{ name: 'Ayakkabı', quantity: 1, price: 750, vatPercent: 20 }],
+});
+// Payable 900,00  (750 + 150 KDV)
+```
+
+- **Karşı taraf gerçek kişidir**: TCKN ya da `passportNumber` (ikisi birlikte verilmez; pasaportluda `country` zorunlu).
+- **`SATIS`**: `incomeTaxWithholdingPercent` (`0003`) kalem bazında verilir; aynı belgede KDV ile birlikte olamaz. Onay
+  yalnız `SMS`.
+- **`IADE`**: tek bir `returnReference` zorunlu (`EARSIV_FATURA` ya da `SATIS_FISI`). İadeyi başkası getirdiyse
+  `returnedBy` verilir ve onay ona yazılır. `cargo` verilirse onay yöntemi `IADEKODU` olmalıdır.
+- **Ödenecek** = satır toplamı − iskonto + KDV − stopaj.
+- **Taslak**: `buildUnsafe` ve `ExpenseReceiptSession` onaysız, numarasız belgeyi önizler; yarım bırakılan onay, iade
+  belgesi ve kargo XML'e yazılmaz. `build` bunları hata olarak bildirir.
+- **Reaktif kullanım**: `ExpenseReceiptSession` + `ExpenseReceiptSessionPaths`.
+
+> **Kapsam sınırı** — kodun üretilmesi, kişiye gönderilmesi ve doğrulanması, GİB'e gönderim ve raporlama kütüphane
+> dışındadır ([§8](#8-sorumluluk-matrisi)).
 
 ---
 

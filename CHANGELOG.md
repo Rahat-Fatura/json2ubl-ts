@@ -2,6 +2,31 @@
 
 Tüm önemli değişiklikler bu dosyada belgelenir. Format [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) 1.1.0, sürümleme [SemVer](https://semver.org/lang/tr/).
 
+## [5.4.0] — yayımlanmadı
+
+> **e-Gider Pusulası (`GIDERPUSULASI`, `SATIS` / `IADE`).** Var olan belgelerin
+> XML'i, tipleri ve doğrulaması değişmez.
+
+### Eklenen
+
+- `SimpleExpenseReceiptBuilder`, `ExpenseReceiptBuilder`, `ExpenseReceiptSession`,
+  `calculateExpenseReceipt`, `validateExpenseReceipt` ve `ExpenseReceipt*` tipleri
+  (README §11). Kod, sağlayıcı, iade belgesi, iadeyi getiren kişi ve kargo firması
+  GİB e-Gider Pusulası Teknik Kılavuzu V1.0'daki yerlerine yazılır.
+- `ExpenseReceiptProfileId` ve `ExpenseReceiptTypeCode` enum'ları.
+- Doğrulama kodları: `EXPENSE_RECEIPT_IDENTITY_INVALID`, `_IDENTITY_PLACEHOLDER`,
+  `_RETURN_REFERENCE_REQUIRED`, `_RETURN_REFERENCE_MULTIPLE`, `_FIELD_NOT_ALLOWED`,
+  `_CARGO_INCOMPLETE`, `_CARGO_REQUIRES_RETURN_CODE`, `_APPROVAL_REQUIRED`,
+  `_APPROVAL_METHOD_NOT_ALLOWED`, `_VAT_AND_WITHHOLDING`.
+
+### Bilinen durum
+
+- GİB UBL-TR paketindeki genel şematron pusulanın iki alanını reddeder:
+  `cbc:ChannelCode`'da kod listesi dışındaki sağlayıcı adı ve tek kimliği
+  `PASAPORTNO` olan müşteri. GİB'in pusula örnekleri `ChannelCode`'a sağlayıcı adını
+  yazar, pusula raporunun şeması da `pasaportNo`'yu tanır; doğrulayıcınız bu profilde
+  iki kuralı gevşetmelidir.
+
 ## [5.3.1] — 2026-11-10
 
 - **e-İrsaliye çekici plakası şemaları GİB listesine indirildi (T-KOD-9, GT-03).**
