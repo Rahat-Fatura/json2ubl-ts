@@ -257,6 +257,8 @@ export interface ItemInput {
 /** Belge referansı (genel amaçlı) — M6: parent opsiyonel, verilirse issueDate zorunlu (B-32). */
 export interface DocumentReferenceInput {
   id: string;
+  /** `cbc:ID/@schemeID` — e-Gider Pusulası: `EARSIV_FATURA` | `SATIS_FISI`. */
+  schemeId?: string;
   /** XSD zorunlu (B-32) */
   issueDate: string;
   documentTypeCode?: string;

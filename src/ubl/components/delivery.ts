@@ -9,7 +9,7 @@ import { cbcOptionalTag, cbcRequiredTag, joinLines, tag } from '../primitives/xm
 import { escapeXml, isNonEmpty } from '../../utils/formatters';
 import { normalizeGtip } from '../../utils/gtip';
 import { serializeAddress } from './address';
-import { serializePartyAs, serializePartyBody } from './party';
+import { serializePartyAs, serializePartyBody, type PartyBodyModel } from './party';
 import {
   DELIVERY_SEQ,
   DELIVERY_DESPATCH_SEQ,
@@ -35,14 +35,22 @@ import {
  * `internetSatisBilgi/gonderiBilgileri/gonderimTarihi` ve `.../gonderiTasiyan`
  * (ikisi de kardinalite 1) bu iki alandan beslenir — daha önce mapper'a verilen
  * kargo bilgisi XML'e hiç düşmüyordu.
+ *
+ * `deliveryPartyBody` → `cac:DeliveryParty` (e-Gider Pusulası). Fatura girdisinde
+ * karşılığı yoktur, bu yüzden `DeliveryInput`a değil yalnız bu imzaya eklidir.
  */
-export function serializeDelivery(del: DeliveryInput, indent: string = ''): string {
+export function serializeDelivery(
+  del: DeliveryInput & { deliveryPartyBody?: PartyBodyModel },
+  indent: string = '',
+): string {
   const i2 = indent + '  ';
 
   const inner = emitInOrder(DELIVERY_SEQ, {
     ActualDeliveryDate: () => cbcOptionalTag('ActualDeliveryDate', del.actualDeliveryDate),
     DeliveryAddress: () => (del.deliveryAddress ? serializeAddress(del.deliveryAddress, 'DeliveryAddress', i2) : ''),
     CarrierParty: () => (del.carrierParty ? serializePartyAs(del.carrierParty, 'CarrierParty', i2) : ''),
+    DeliveryParty: () =>
+      del.deliveryPartyBody ? serializePartyBody(del.deliveryPartyBody, 'DeliveryParty', i2) : '',
     Despatch: () => serializeDespatchEvent(del.despatch, i2),
     DeliveryTerms: () => serializeDeliveryTerms(del.deliveryTerms, i2),
     Shipment: () => (del.shipment ? serializeShipment(del.shipment, i2) : ''),

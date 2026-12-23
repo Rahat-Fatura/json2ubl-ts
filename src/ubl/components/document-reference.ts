@@ -101,7 +101,7 @@ export function serializeDocumentReference(ref: DocumentReferenceInput, tagName:
 
 function serializeDocumentReferenceBody(ref: DocumentReferenceInput, tagName: string, indent: string): string {
   const inner = emitInOrder(DOCUMENT_REFERENCE_SEQ, {
-    ID: () => cbcRequiredTag('ID', ref.id, tagName),
+    ID: () => cbcRequiredTag('ID', ref.id, tagName, isNonEmpty(ref.schemeId) ? { schemeID: ref.schemeId } : undefined),
     IssueDate: () => cbcRequiredTag('IssueDate', ref.issueDate, tagName),
     DocumentTypeCode: () => cbcOptionalTag('DocumentTypeCode', ref.documentTypeCode),
     DocumentType: () => cbcOptionalTag('DocumentType', ref.documentType),

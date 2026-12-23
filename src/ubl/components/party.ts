@@ -72,16 +72,30 @@ export interface PersonModel {
   passportIssueDate?: string;
 }
 
+/** `cac:OtherCommunication` — `cbc:ChannelCode[@name]` + `cbc:Value`. */
+export interface OtherCommunicationModel {
+  /** `cbc:ChannelCode/@name`. */
+  channelName: string;
+  /** `cbc:ChannelCode` metni. */
+  channelText: string;
+  value: string;
+}
+
 /** `cac:Contact` alanları. */
 export interface ContactModel {
+  id?: string;
+  name?: string;
   telephone?: string;
   telefax?: string;
   email?: string;
+  otherCommunications?: readonly OtherCommunicationModel[];
 }
 
 /** Bir `PartyType` gövdesinin çözülmüş modeli — her slot çağıranca karara bağlanmıştır. */
 export interface PartyBodyModel {
   websiteUri?: string;
+  /** `cbc:IndustryClassificationCode` — `name` nitelik, `value` metindir. */
+  industryClassificationCode?: { name: string; value: string };
   identifiers?: readonly PartyIdentifierModel[];
   name?: string;
   /** `undefined` → `cac:PostalAddress` HİÇ yazılmaz. Verilirse il/ilçe emit anında zorunludur. */
@@ -109,6 +123,13 @@ export function serializePartyBody(model: PartyBodyModel, tagName: string, inden
 function emitPartyBody(model: PartyBodyModel, indent: string): string[] {
   return emitInOrder(PARTY_SEQ, {
     WebsiteURI: () => (isNonEmpty(model.websiteUri) ? `${indent}${cbcOptionalTag('WebsiteURI', model.websiteUri)}` : ''),
+
+    IndustryClassificationCode: () => {
+      const code = model.industryClassificationCode;
+      return code && isNonEmpty(code.value)
+        ? `${indent}${cbcOptionalTag('IndustryClassificationCode', code.value, { name: code.name })}`
+        : '';
+    },
 
     PartyIdentification: () =>
       joinLines((model.identifiers ?? []).map(id => partyIdentificationBlock(id, indent))),
@@ -146,9 +167,17 @@ function partyInputToModel(party: PartyInput): PartyBodyModel {
     address: party,
     taxOffice: party.taxOffice,
     registrationName: party.registrationName,
-    contact: party,
+    contact: contactFieldsOf(party),
     person: party.taxIdType === 'TCKN' ? personFieldsOf(party) : undefined,
   };
+}
+
+/**
+ * `PartyInput`in iletişim alanları. `party` nesnesi doğrudan verilmez:
+ * `PartyInput.name` (unvan) `cac:Contact/cbc:Name`e sızardı.
+ */
+function contactFieldsOf(party: PartyInput): ContactModel {
+  return { telephone: party.telephone, telefax: party.telefax, email: party.email };
 }
 
 /** `PartyInput`in kişi alanları — üç çağıran da aynı altılıyı okur. */
@@ -229,19 +258,41 @@ function serializePartyLegalEntity(registrationName: string | undefined, indent:
 }
 
 /**
- * `cac:Contact` — telefon/faks/e-posta. Sequence: CONTACT_SEQ.
- * Üçü de boşsa hiç yazılmaz (çocuksuz `Contact` şema-geçersizdir).
+ * `cac:Contact` — kod/ad/telefon/faks/e-posta/diğer kanallar. Sequence: CONTACT_SEQ.
+ * Hepsi boşsa hiç yazılmaz (çocuksuz `Contact` şema-geçersizdir).
  */
 function serializeContact(contact: ContactModel | undefined, indent: string): string {
   if (!contact) return '';
   const i2 = indent + '  ';
   const inner = emitInOrder(CONTACT_SEQ, {
+    ID: () => cbcOptionalTag('ID', contact.id),
+    Name: () => cbcOptionalTag('Name', contact.name),
     Telephone: () => cbcOptionalTag('Telephone', contact.telephone),
     Telefax: () => cbcOptionalTag('Telefax', contact.telefax),
     ElectronicMail: () => cbcOptionalTag('ElectronicMail', contact.email),
+    OtherCommunication: () =>
+      joinLines((contact.otherCommunications ?? []).map(oc => serializeOtherCommunication(oc, i2))),
   });
   if (inner.length === 0) return '';
-  return joinLines([`${indent}<cac:Contact>`, ...inner.map(s => i2 + s), `${indent}</cac:Contact>`]);
+  return joinLines([
+    `${indent}<cac:Contact>`,
+    ...inner.map(s => (s.startsWith(i2) ? s : i2 + s)),
+    `${indent}</cac:Contact>`,
+  ]);
+}
+
+/**
+ * `cac:OtherCommunication` — `CommunicationType`ın iki zorunlu çocuğu
+ * (`ChannelCode`, `Value`; XSD'de ikisi de 1..1). Eksik değer açık hata verir.
+ */
+function serializeOtherCommunication(communication: OtherCommunicationModel, indent: string): string {
+  const i2 = indent + '  ';
+  return joinLines([
+    `${indent}<cac:OtherCommunication>`,
+    `${i2}${cbcRequiredTag('ChannelCode', communication.channelText, 'OtherCommunication', { name: communication.channelName })}`,
+    `${i2}${cbcRequiredTag('Value', communication.value, 'OtherCommunication')}`,
+    `${indent}</cac:OtherCommunication>`,
+  ]);
 }
 
 /**
@@ -317,9 +368,24 @@ export function serializeSupplierPartyContainer(
   indent: string = '',
   despatchContactName?: string,
 ): string {
+  return wrapSupplierParty(tagName, serializeParty(party, indent + '  '), indent, despatchContactName);
+}
+
+/** `SupplierPartyType` — gövdesi `PartyInput` yerine hazır modelden gelen hâli. */
+export function serializeSupplierPartyBody(tagName: string, body: PartyBodyModel, indent: string = ''): string {
+  return wrapSupplierParty(tagName, serializePartyBody(body, 'Party', indent + '  '), indent);
+}
+
+/** `CustomerPartyType` — gövdesi `PartyInput` yerine hazır modelden gelen hâli. */
+export function serializeCustomerPartyBody(tagName: string, body: PartyBodyModel, indent: string = ''): string {
+  return serializeCustomerPartyContainer(tagName, serializePartyBody(body, 'Party', indent + '  '), indent);
+}
+
+/** `SupplierPartyType` sarmalayıcısının tek üreticisi. Sıra: `SUPPLIER_PARTY_SEQ`. */
+function wrapSupplierParty(tagName: string, partyXml: string, indent: string, despatchContactName?: string): string {
   const i2 = indent + '  ';
   const inner = emitInOrder(SUPPLIER_PARTY_SEQ, {
-    Party: () => serializeParty(party, i2),
+    Party: () => partyXml,
     // B-19: UBL-TR §5.4 "Teslim Eden" — `DespatchSupplierParty/DespatchContact/Name`
     DespatchContact: () => serializeNamedContact('DespatchContact', despatchContactName, i2),
   });
@@ -390,7 +456,7 @@ export function serializeBuyerCustomerParty(buyer: BuyerCustomerInput, indent: s
     address: isNonEmpty(party.citySubdivisionName) && isNonEmpty(party.cityName) ? party : undefined,
     taxOffice: party.taxOffice,
     registrationName: party.registrationName,
-    contact: party,
+    contact: contactFieldsOf(party),
     person:
       party.taxIdType === 'TCKN' || isNonEmpty(party.firstName) || isNonEmpty(party.nationalityId)
         ? personFieldsOf(party)
