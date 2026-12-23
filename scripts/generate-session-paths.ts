@@ -746,12 +746,33 @@ export const PRODUCER_RECEIPT_TARGET: GeneratorTarget = {
   exampleIndexedPath: 'lines[0].incomeTaxWithholdingPercent',
 };
 
+/** e-Gider Pusulası — `approval.provider.name` için derinlik 3 yeter; kilitli yol yoktur. */
+export const EXPENSE_RECEIPT_TARGET: GeneratorTarget = {
+  sourceFile: 'src/documents/expense-receipt/simple-input.ts',
+  rootInterface: 'SimpleExpenseReceiptInput',
+  outputFile: 'src/documents/expense-receipt/session-paths.generated.ts',
+  constName: 'ExpenseReceiptSessionPaths',
+  mapTypeName: 'ExpenseReceiptSessionPathMap',
+  overloadsName: 'ExpenseReceiptSessionUpdateOverloads',
+  templatesName: 'EXPENSE_RECEIPT_KNOWN_PATH_TEMPLATES',
+  readOnlyName: 'EXPENSE_RECEIPT_READ_ONLY_PATHS',
+  manualEntries: [],
+  readOnlyPaths: [],
+  maxDepth: 3,
+  dependencyFiles: [
+    'src/calculator/simple-types.ts',
+    'src/ubltr/mapping/earsiv-mapping.ts',
+  ],
+  exampleIndexedPath: 'lines[0].vatPercent',
+};
+
 /** Üretilecek tüm hedefler — `main()` ve `--check` bunun üzerinde döner. */
 export const TARGETS: readonly GeneratorTarget[] = [
   INVOICE_TARGET,
   DESPATCH_TARGET,
   SELF_EMPLOYED_VOUCHER_TARGET,
   PRODUCER_RECEIPT_TARGET,
+  EXPENSE_RECEIPT_TARGET,
 ];
 
 // ─── Çıktı üretimi ────────────────────────────────────────────────────────────

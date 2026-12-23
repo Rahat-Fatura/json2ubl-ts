@@ -131,6 +131,65 @@ export type {
     ProducerReceiptLineFieldChangedPayload,
 } from "./documents/producer-receipt";
 
+/* ── e-Gider Pusulası ──────────────────────────────────────────────────────────
+ *
+ * Adlar nitelikli (`ExpenseReceipt*`); enum'lar `./types` üzerinden açıktır.
+ * `VAT_CODE` ve `INCOME_TAX_WITHHOLDING_CODE` niteliksiz oldukları için açılmaz:
+ * küme `EXPENSE_RECEIPT_TAX_TYPE_CODES` ile verilir. */
+export {
+    EXPENSE_RECEIPT_TAX_TYPE_CODES,
+    serializeExpenseReceipt,
+    expenseReceiptHeaderBindings,
+    validateExpenseReceipt,
+    expenseReceiptTotals,
+    calculateExpenseReceipt,
+    mapSimpleToExpenseReceiptInput,
+    ExpenseReceiptBuilder,
+    SimpleExpenseReceiptBuilder,
+    ExpenseReceiptSession,
+    ExpenseReceiptSessionPaths,
+    EXPENSE_RECEIPT_KNOWN_PATH_TEMPLATES,
+    EXPENSE_RECEIPT_READ_ONLY_PATHS,
+} from "./documents/expense-receipt";
+export type {
+    ExpenseReceiptInput,
+    ExpenseReceiptPersonInput,
+    ExpenseReceiptLineInput,
+    ExpenseReceiptTaxTotalInput,
+    ExpenseReceiptTaxSubtotalInput,
+    ExpenseReceiptTaxTypeCode,
+    SimpleExpenseReceiptInput,
+    SimpleExpenseReceiptLineInput,
+    SimpleExpenseReceiptPersonInput,
+    SimpleExpenseReceiptReturnReferenceInput,
+    SimpleExpenseReceiptCargoInput,
+    SimpleExpenseReceiptProviderInput,
+    SimpleExpenseReceiptApprovalInput,
+    ExpenseReceiptType,
+    ExpenseReceiptReturnKind,
+    ExpenseReceiptApprovalMethod,
+    ExpenseReceiptValidationStage,
+    ExpenseReceiptValidateOptions,
+    ExpenseReceiptAmountChain,
+    ExpenseReceiptTotals,
+    CalculatedExpenseReceipt,
+    CalculatedExpenseReceiptLine,
+    CalculatedExpenseReceiptTax,
+    SimpleExpenseReceiptBuilderOptions,
+    SimpleExpenseReceiptBuildResult,
+    ExpenseReceiptSessionEvents,
+    ExpenseReceiptSessionEventName,
+    ExpenseReceiptSessionOptions,
+    ExpenseReceiptUnsetScope,
+    ExpenseReceiptIdentificationParty,
+    ExpenseReceiptPathErrorCode,
+    ExpenseReceiptPathErrorPayload,
+    ExpenseReceiptFieldChangedPayload,
+    ExpenseReceiptLineFieldChangedPayload,
+    ExpenseReceiptSessionPathMap,
+    ExpenseReceiptSessionUpdateOverloads,
+} from "./documents/expense-receipt";
+
 // Errors
 export { UblBuildError } from "./errors/ubl-build-error";
 export type { ValidationError } from "./errors/ubl-build-error";
