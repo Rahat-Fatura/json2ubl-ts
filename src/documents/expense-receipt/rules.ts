@@ -36,7 +36,7 @@ import { runFieldBindings } from '../../ubltr/rules/field-rule';
 import { validateParty } from '../../ubltr/rules/shared/common-validators';
 import { validateDocumentCurrency } from '../../ubltr/rules/shared/currency-rules';
 import { validateLineIdentity } from '../../ubltr/rules/shared/line-rules';
-import { invalidValue, missingField } from '../../ubltr/rules/validation-result';
+import { missingField } from '../../ubltr/rules/validation-result';
 import { TCKN_REGEX, VKN_REGEX } from '../../ubltr/vocabulary/constants';
 import { isNonEmpty } from '../../utils/formatters';
 
@@ -203,26 +203,6 @@ function validateIdentity(
   ];
 }
 
-/**
- * İadeyi getiren, belgedeki alıcıdan başka biridir; aynı numara iki rolde
- * bulunamaz. Numara kişisel veri olduğu için hataya yazılmaz.
- */
-function validateBringerIsAnother(
-  returnedBy: ExpenseReceiptPersonInput,
-  counterparty: ExpenseReceiptPersonInput | undefined,
-): ValidationError[] {
-  // Bozuk numara kendi hatasıyla bildirilmiştir.
-  if (validateIdentity(returnedBy, 'returnedBy', true).length > 0) return [];
-  if (returnedBy.identityNumber.toUpperCase() !== counterparty?.identityNumber?.toUpperCase()) return [];
-  return [
-    {
-      ...invalidValue('returnedBy.identityNumber', 'karşı tarafınkinden farklı kimlik numarası'),
-      message:
-        'İadeyi getiren ile müşteri aynı kimlik numarasını taşıyamaz; müşteri kendisi getirdiyse getiren kişiyi kaldırın, başkası getirdiyse onun numarasını yazın',
-    },
-  ];
-}
-
 /** Kargo ve sağlayıcı kimliği: rapor şeması ikisinde de VKN ister. Boş değeri çağıran bildirir. */
 function validateTaxId(taxId: string | undefined, path: string): ValidationError[] {
   if (!isNonEmpty(taxId) || VKN_REGEX.test(taxId)) return [];
@@ -293,7 +273,6 @@ function validateReturnOnly(input: ExpenseReceiptInput): ValidationError[] {
         placeholderAllowed: true,
         streetRequired: false,
       }),
-      ...validateBringerIsAnother(input.returnedBy, input.counterparty),
     );
   }
 

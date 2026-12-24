@@ -126,36 +126,10 @@ describe('e-Gider Pusulası — kişi', () => {
     ],
   ]);
 
-  const samePerson = ['INVALID_VALUE returnedBy.identityNumber'];
-  const broughtBy = (counterparty: object, returnedBy: object) =>
-    patch(patch(broughtRefund(), 'counterparty', counterparty), 'returnedBy', returnedBy);
-  const foreigner = (passportNumber: string) => ({ taxNumber: undefined, passportNumber, country: 'Almanya' });
-  checkCases([
-    [
-      'getiren müşterinin kendisi olamaz: TCKN',
-      broughtBy({ taxNumber: '12345678901' }, { taxNumber: '12345678901' }),
-      samePerson,
-      broughtBy({ taxNumber: '12345678901' }, { taxNumber: '12345678902' }),
-    ],
-    [
-      'getiren müşterinin kendisi olamaz: pasaportta harf büyüklüğü fark sayılmaz',
-      broughtBy(foreigner('X0000001'), foreigner('x0000001')),
-      samePerson,
-      broughtBy(foreigner('X0000001'), foreigner('X0000002')),
-    ],
-    [
-      'dolgu TCKN iki kişide birden olamaz; yalnız müşteride kabul',
-      broughtBy({ taxNumber: '11111111111' }, { taxNumber: '11111111111' }),
-      samePerson,
-      broughtBy({ taxNumber: '11111111111' }, {}),
-    ],
-    [
-      'iki kimlik de bozuksa yalnız biçim bildirilir',
-      broughtBy({ taxNumber: '1' }, { taxNumber: '1' }),
-      [identity, 'EXPENSE_RECEIPT_IDENTITY_INVALID returnedBy.identityNumber'],
-      broughtRefund(),
-    ],
-  ]);
+  it('getiren ile müşteri aynı numarayı taşıyabilir: GİB`in üç IADE örneği böyledir', () => {
+    const same = { taxNumber: '12345678901' };
+    expect(problems(raw(patch(patch(broughtRefund(), 'counterparty', same), 'returnedBy', same)))).toEqual([]);
+  });
 
   it('ham girdide boş pasaport, boş soyad, bilinmeyen kimlik türü ve eksik kişi ret edilir', () => {
     const input = raw(passportRefund());
@@ -170,10 +144,6 @@ describe('e-Gider Pusulası — kişi', () => {
   it('kimlik numarası hata nesnesine yazılmaz', () => {
     const errors = validateExpenseReceipt(raw(person({ taxNumber: '9876543210' })));
     expect(JSON.stringify(errors)).not.toContain('9876543210');
-
-    const same = validateExpenseReceipt(raw(broughtBy({ taxNumber: '98765432101' }, { taxNumber: '98765432101' })));
-    expect(same).toHaveLength(1);
-    expect(JSON.stringify(same)).not.toContain('98765432101');
   });
 
   it('iki kimlik birlikteyse build hata verir; buildUnsafe pasaportu yazar, TCKN`yi yazmaz', () => {
@@ -521,13 +491,12 @@ describe('e-Gider Pusulası — aşama', () => {
     expect(problems(raw(patch(sale(), 'approval', { code: '' })), 'session')).toEqual(['MISSING_FIELD approval.code']);
   });
 
-  it('adres, vergi dairesi, iade belgesi ve getiren iki aşamada da denetlenir', () => {
+  it('adres, vergi dairesi ve iade belgesi iki aşamada da denetlenir', () => {
     const base = broughtRefund();
     const input = raw({
       ...base,
       issuer: { ...base.issuer, taxOffice: '', address: '' },
       counterparty: { ...base.counterparty, address: '' },
-      returnedBy: { ...base.returnedBy!, taxNumber: base.counterparty.taxNumber },
       returnReference: { kind: 'EARSIV_FATURA', number: '7', date: '2026-12-21' },
     });
     const at = 'billingReferences[0].invoiceDocumentReference';
@@ -537,7 +506,6 @@ describe('e-Gider Pusulası — aşama', () => {
       'MISSING_FIELD counterparty.streetName',
       `INVALID_FORMAT ${at}.id`,
       `INVALID_VALUE ${at}.issueDate`,
-      'INVALID_VALUE returnedBy.identityNumber',
     ];
     expect(problems(input, 'document')).toEqual(expected);
     expect(problems(input, 'session')).toEqual(expected);

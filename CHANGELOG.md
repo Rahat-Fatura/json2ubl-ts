@@ -24,8 +24,7 @@ Tüm önemli değişiklikler bu dosyada belgelenir. Format [Keep a Changelog](ht
   karşı tarafın açık adresi, düzenleyenin vergi dairesi ve açık adresi. İadeyi getirenin
   açık adresi isteğe bağlıdır. Kural yalnız pusuladadır.
 - İade edilen belgenin tarihi düzenleme tarihinden sonra olamaz; e-Arşiv fatura numarası
-  3 büyük harf ya da rakam + 13 rakamdır, satış fişi numarası serbesttir. İadeyi getiren,
-  karşı tarafla aynı kimlik numarasını taşıyamaz.
+  3 büyük harf ya da rakam + 13 rakamdır, satış fişi numarası serbesttir.
 
 ### Bilinen durum
 

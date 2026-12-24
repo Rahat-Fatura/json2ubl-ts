@@ -1178,7 +1178,7 @@ const { xml } = new SimpleExpenseReceiptBuilder({ validationLevel: 'strict' }).b
   yalnız `SMS`.
 - **`IADE`**: tek bir `returnReference` zorunlu (`EARSIV_FATURA` ya da `SATIS_FISI`); tarihi düzenleme tarihinden
   sonra olamaz, fatura numarası 16 hanedir (3 büyük harf ya da rakam + 13 rakam). İadeyi başkası getirdiyse
-  `returnedBy` verilir ve onay ona yazılır; kimlik numarası karşı tarafınkinden farklı olmalıdır. `cargo` verilirse onay yöntemi `IADEKODU` olmalıdır.
+  `returnedBy` verilir ve onay ona yazılır. `cargo` verilirse onay yöntemi `IADEKODU` olmalıdır.
 - **Ödenecek** = satır toplamı − iskonto + KDV − stopaj.
 - **Taslak**: `buildUnsafe` ve `ExpenseReceiptSession` onaysız, numarasız belgeyi önizler; yarım bırakılan onay, iade
   belgesi ve kargo XML'e yazılmaz. `build` bunları hata olarak bildirir.
