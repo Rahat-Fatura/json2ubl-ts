@@ -93,6 +93,19 @@ describe('e-Gider Pusulası — kişi', () => {
     ],
     ['il eksik', person({ city: '' }), ['MISSING_FIELD counterparty.cityName'], sale()],
     ['ilçe eksik', person({ district: '' }), ['MISSING_FIELD counterparty.citySubdivisionName'], sale()],
+    ['açık adres yok', person({ address: undefined }), ['MISSING_FIELD counterparty.streetName'], sale()],
+    [
+      'IADE`de de açık adres aranır; boşluk adres sayılmaz',
+      patch(refund(), 'counterparty', { address: '  ' }),
+      ['MISSING_FIELD counterparty.streetName'],
+      refund(),
+    ],
+    [
+      'açık adres müşteride zorunlu, getirende seçimli',
+      patch(broughtRefund(), 'counterparty', { address: '' }),
+      ['MISSING_FIELD counterparty.streetName'],
+      patch(broughtRefund(), 'returnedBy', { address: undefined }),
+    ],
     [
       'pasaportluda ülke eksik; TCKN`lide aranmaz',
       passport({ country: undefined }),
@@ -113,6 +126,37 @@ describe('e-Gider Pusulası — kişi', () => {
     ],
   ]);
 
+  const samePerson = ['INVALID_VALUE returnedBy.identityNumber'];
+  const broughtBy = (counterparty: object, returnedBy: object) =>
+    patch(patch(broughtRefund(), 'counterparty', counterparty), 'returnedBy', returnedBy);
+  const foreigner = (passportNumber: string) => ({ taxNumber: undefined, passportNumber, country: 'Almanya' });
+  checkCases([
+    [
+      'getiren müşterinin kendisi olamaz: TCKN',
+      broughtBy({ taxNumber: '12345678901' }, { taxNumber: '12345678901' }),
+      samePerson,
+      broughtBy({ taxNumber: '12345678901' }, { taxNumber: '12345678902' }),
+    ],
+    [
+      'getiren müşterinin kendisi olamaz: pasaportta harf büyüklüğü fark sayılmaz',
+      broughtBy(foreigner('X0000001'), foreigner('x0000001')),
+      samePerson,
+      broughtBy(foreigner('X0000001'), foreigner('X0000002')),
+    ],
+    [
+      'dolgu TCKN iki kişide birden olamaz; yalnız müşteride kabul',
+      broughtBy({ taxNumber: '11111111111' }, { taxNumber: '11111111111' }),
+      samePerson,
+      broughtBy({ taxNumber: '11111111111' }, {}),
+    ],
+    [
+      'iki kimlik de bozuksa yalnız biçim bildirilir',
+      broughtBy({ taxNumber: '1' }, { taxNumber: '1' }),
+      [identity, 'EXPENSE_RECEIPT_IDENTITY_INVALID returnedBy.identityNumber'],
+      broughtRefund(),
+    ],
+  ]);
+
   it('ham girdide boş pasaport, boş soyad, bilinmeyen kimlik türü ve eksik kişi ret edilir', () => {
     const input = raw(passportRefund());
     const withPerson = (fields: object) =>
@@ -126,6 +170,10 @@ describe('e-Gider Pusulası — kişi', () => {
   it('kimlik numarası hata nesnesine yazılmaz', () => {
     const errors = validateExpenseReceipt(raw(person({ taxNumber: '9876543210' })));
     expect(JSON.stringify(errors)).not.toContain('9876543210');
+
+    const same = validateExpenseReceipt(raw(broughtBy({ taxNumber: '98765432101' }, { taxNumber: '98765432101' })));
+    expect(same).toHaveLength(1);
+    expect(JSON.stringify(same)).not.toContain('98765432101');
   });
 
   it('iki kimlik birlikteyse build hata verir; buildUnsafe pasaportu yazar, TCKN`yi yazmaz', () => {
@@ -149,7 +197,34 @@ describe('e-Gider Pusulası — iade bağı', () => {
       ['EXPENSE_RECEIPT_RETURN_REFERENCE_REQUIRED billingReferences'],
       sale(),
     ],
-    ['numara boş', reference({ number: '' }), [`MISSING_FIELD ${at}.id`], reference({ number: '7' })],
+    ['numara boş', reference({ number: '' }), [`MISSING_FIELD ${at}.id`], refund()],
+    [
+      'fatura numarası 16 hane ister; satış fişi numarası serbest',
+      reference({ number: '7' }),
+      [`INVALID_FORMAT ${at}.id`],
+      reference({ kind: 'SATIS_FISI', number: '7' }),
+    ],
+    [
+      'fatura numarası 15 hane ret; ön ek rakam olabilir',
+      reference({ number: 'ABC202600000042' }),
+      [`INVALID_FORMAT ${at}.id`],
+      reference({ number: '1B22026000000042' }),
+    ],
+    ['fatura numarası 17 hane', reference({ number: 'ABC20260000000042' }), [`INVALID_FORMAT ${at}.id`], refund()],
+    ['fatura numarası küçük harfli', reference({ number: 'abc2026000000042' }), [`INVALID_FORMAT ${at}.id`], refund()],
+    ['fatura numarası harfli sıra', reference({ number: 'ABCD026000000042' }), [`INVALID_FORMAT ${at}.id`], refund()],
+    [
+      'belge tarihi düzenlemeden sonra olamaz; aynı gün kabul',
+      reference({ date: '2026-12-21' }),
+      [`INVALID_VALUE ${at}.issueDate`],
+      reference({ date: '2026-12-20' }),
+    ],
+    [
+      'satış fişinin tarihi de düzenlemeden sonra olamaz',
+      reference({ kind: 'SATIS_FISI', number: '0042', date: '2026-12-21' }),
+      [`INVALID_VALUE ${at}.issueDate`],
+      reference({ kind: 'SATIS_FISI', number: '0042', date: '2026-12-20' }),
+    ],
     ['tarih boş', reference({ date: '' }), [`MISSING_FIELD ${at}.issueDate`], refund()],
     ['tür boş', reference({ kind: '' }), [`MISSING_FIELD ${at}.schemeId`], refund()],
     ['tarih biçimi', reference({ date: '01.12.2026' }), [`INVALID_FORMAT ${at}.issueDate`], reference({ date: '2026-12-01' })],
@@ -167,6 +242,33 @@ describe('e-Gider Pusulası — iade bağı', () => {
       'EXPENSE_RECEIPT_RETURN_REFERENCE_REQUIRED billingReferences',
     ]);
     expect(problems({ ...raw(sale()), billingReferences: [] })).toEqual([]);
+  });
+
+  it('düzenleme tarihi bozuksa ya da yoksa belge tarihi onunla karşılaştırılmaz', () => {
+    const input = raw(refund());
+    expect(problems({ ...input, issueDate: '1.12.2026' })).toEqual(['INVALID_FORMAT issueDate']);
+    expect(problems({ ...input, issueDate: '' })).toEqual(['MISSING_FIELD issueDate']);
+  });
+});
+
+/** GİB pusula paketindeki dört örnek belgenin künye değerleri; kişiler uydurmadır. */
+describe('e-Gider Pusulası — GİB örnekleri', () => {
+  const issued = { datetime: '2026-03-01T14:30:00', deliveryDate: '2026-02-01' };
+  const invoice = { kind: 'EARSIV_FATURA', number: 'GIB2026000000002', date: '2026-02-01' } as const;
+  const { returnedBy } = broughtRefund();
+
+  it.each<[string, SimpleExpenseReceiptInput]>([
+    ['SATIS', sale({ ...issued, deliveryDate: '2026-03-01' })],
+    ['IADE, SMS kodu, satış fişi 001', refund({ ...issued, returnedBy, returnReference: { ...invoice, kind: 'SATIS_FISI', number: '001' } })],
+    ['IADE, iade kodu, kargo', { ...cargoRefund(), ...issued, returnedBy, returnReference: invoice }],
+  ])('%s kabul edilir', (_name, input) => {
+    expect(problems(raw(input))).toEqual([]);
+  });
+
+  it('IADE, belgesiz: desteklenmez, yalnız türü ve boş numarası bildirilir', () => {
+    const at = 'billingReferences[0].invoiceDocumentReference';
+    const input = refund({ ...issued, returnReference: { ...invoice, kind: 'BELGESIZ' as never, number: '' } });
+    expect(problems(raw(input))).toEqual([`INVALID_VALUE ${at}.schemeId`, `MISSING_FIELD ${at}.id`]);
   });
 });
 
@@ -380,6 +482,25 @@ describe('e-Gider Pusulası — ortak kurallar', () => {
   });
 });
 
+describe('e-Gider Pusulası — düzenleyen', () => {
+  const issuer = (fields: object) => sale({ issuer: { ...sale().issuer, ...fields } });
+
+  checkCases([
+    ['vergi dairesi yok', issuer({ taxOffice: undefined }), ['MISSING_FIELD issuer.taxOffice'], sale()],
+    ['açık adres boş', issuer({ address: ' ' }), ['MISSING_FIELD issuer.streetName'], sale()],
+    [
+      'TCKN`li düzenleyende ve IADE`de de aranır',
+      { ...refund(), issuer: { ...sale().issuer, taxNumber: '12345678901', name: 'Ali Deneme', taxOffice: '', address: '' } },
+      ['MISSING_FIELD issuer.taxOffice', 'MISSING_FIELD issuer.streetName'],
+      { ...refund(), issuer: { ...sale().issuer, taxNumber: '12345678901', name: 'Ali Deneme' } },
+    ],
+  ]);
+
+  it('ham girdide düzenleyen hiç yoksa tek hata', () => {
+    expect(problems({ ...raw(sale()), issuer: undefined as never })).toEqual(['MISSING_FIELD issuer']);
+  });
+});
+
 describe('e-Gider Pusulası — aşama', () => {
   it('numara ve onay yokluğu yalnız `document` aşamasında hatadır', () => {
     const draft = raw(sale({ documentNumber: undefined, approval: undefined }));
@@ -399,6 +520,28 @@ describe('e-Gider Pusulası — aşama', () => {
     ]);
     expect(problems(raw(patch(sale(), 'approval', { code: '' })), 'session')).toEqual(['MISSING_FIELD approval.code']);
   });
+
+  it('adres, vergi dairesi, iade belgesi ve getiren iki aşamada da denetlenir', () => {
+    const base = broughtRefund();
+    const input = raw({
+      ...base,
+      issuer: { ...base.issuer, taxOffice: '', address: '' },
+      counterparty: { ...base.counterparty, address: '' },
+      returnedBy: { ...base.returnedBy!, taxNumber: base.counterparty.taxNumber },
+      returnReference: { kind: 'EARSIV_FATURA', number: '7', date: '2026-12-21' },
+    });
+    const at = 'billingReferences[0].invoiceDocumentReference';
+    const expected = [
+      'MISSING_FIELD issuer.taxOffice',
+      'MISSING_FIELD issuer.streetName',
+      'MISSING_FIELD counterparty.streetName',
+      `INVALID_FORMAT ${at}.id`,
+      `INVALID_VALUE ${at}.issueDate`,
+      'INVALID_VALUE returnedBy.identityNumber',
+    ];
+    expect(problems(input, 'document')).toEqual(expected);
+    expect(problems(input, 'session')).toEqual(expected);
+  });
 });
 
 describe('e-Gider Pusulası — builder', () => {
@@ -413,6 +556,8 @@ describe('e-Gider Pusulası — builder', () => {
     ['onay kodu', patch(refund(), 'approval', { code: '' })],
     ['onay sağlayıcısı', patch(refund(), 'approval', { provider: undefined })],
     ['boş kargo nesnesi', { ...cargoRefund(), cargo: {} as never }],
+    ['karşı taraf adresi', patch(sale(), 'counterparty', { address: '' })],
+    ['düzenleyen', sale({ issuer: { ...sale().issuer, taxOffice: '', address: '' } })],
   ])('yarım %s: build hata verir, buildUnsafe vermez', (_name, input) => {
     const builder = new SimpleExpenseReceiptBuilder();
     expect(() => builder.build(input)).toThrow(UblBuildError);

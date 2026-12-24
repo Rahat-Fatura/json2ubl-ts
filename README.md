@@ -1159,7 +1159,7 @@ const { xml } = new SimpleExpenseReceiptBuilder({ validationLevel: 'strict' }).b
   },
   counterparty: {                              // malı satan ya da iade eden KİŞİ
     taxNumber: '11111111110', name: 'Ayşe Nur Örnek', phone: '5000000001',
-    district: 'Kadıköy', city: 'İstanbul',
+    address: 'Deneme Sok. No:2', district: 'Kadıköy', city: 'İstanbul',
   },
   returnReference: { kind: 'EARSIV_FATURA', number: 'ABC2026000000042', date: '2026-12-01' },
   approval: {                                  // kişinin onayı
@@ -1172,10 +1172,13 @@ const { xml } = new SimpleExpenseReceiptBuilder({ validationLevel: 'strict' }).b
 ```
 
 - **Karşı taraf gerçek kişidir**: TCKN ya da `passportNumber` (ikisi birlikte verilmez; pasaportluda `country` zorunlu).
+- **Zorunlu adres bilgileri** (VUK 509 GT IV.6.3): düzenleyenin `taxOffice` ve `address` alanları, karşı tarafın
+  `address` alanı. `returnedBy.address` isteğe bağlıdır.
 - **`SATIS`**: `incomeTaxWithholdingPercent` (`0003`) kalem bazında verilir; aynı belgede KDV ile birlikte olamaz. Onay
   yalnız `SMS`.
-- **`IADE`**: tek bir `returnReference` zorunlu (`EARSIV_FATURA` ya da `SATIS_FISI`). İadeyi başkası getirdiyse
-  `returnedBy` verilir ve onay ona yazılır. `cargo` verilirse onay yöntemi `IADEKODU` olmalıdır.
+- **`IADE`**: tek bir `returnReference` zorunlu (`EARSIV_FATURA` ya da `SATIS_FISI`); tarihi düzenleme tarihinden
+  sonra olamaz, fatura numarası 16 hanedir (3 büyük harf ya da rakam + 13 rakam). İadeyi başkası getirdiyse
+  `returnedBy` verilir ve onay ona yazılır; kimlik numarası karşı tarafınkinden farklı olmalıdır. `cargo` verilirse onay yöntemi `IADEKODU` olmalıdır.
 - **Ödenecek** = satır toplamı − iskonto + KDV − stopaj.
 - **Taslak**: `buildUnsafe` ve `ExpenseReceiptSession` onaysız, numarasız belgeyi önizler; yarım bırakılan onay, iade
   belgesi ve kargo XML'e yazılmaz. `build` bunları hata olarak bildirir.

@@ -26,13 +26,17 @@ import type {
   SimpleExpenseReceiptCargoInput,
 } from './simple-input';
 import type { ExpenseReceiptValidationStage } from './bindings';
-import { expenseReceiptHeaderBindings, returnReferenceBindings } from './bindings';
+import {
+  EXPENSE_RECEIPT_ISSUER_BINDINGS,
+  expenseReceiptHeaderBindings,
+  returnReferenceBindings,
+} from './bindings';
 import { ExpenseReceiptTypeCode } from '../../types/enums';
 import { runFieldBindings } from '../../ubltr/rules/field-rule';
 import { validateParty } from '../../ubltr/rules/shared/common-validators';
 import { validateDocumentCurrency } from '../../ubltr/rules/shared/currency-rules';
 import { validateLineIdentity } from '../../ubltr/rules/shared/line-rules';
-import { missingField } from '../../ubltr/rules/validation-result';
+import { invalidValue, missingField } from '../../ubltr/rules/validation-result';
 import { TCKN_REGEX, VKN_REGEX } from '../../ubltr/vocabulary/constants';
 import { isNonEmpty } from '../../utils/formatters';
 
@@ -71,7 +75,12 @@ export function validateExpenseReceipt(
   return [
     ...runFieldBindings(expenseReceiptHeaderBindings(stage), input),
     ...validateParty(input.issuer, 'issuer'),
-    ...validateExpenseReceiptPerson(input.counterparty, 'counterparty', !isSale),
+    // Düzenleyen hiç yoksa bunu `validateParty` bildirmiştir.
+    ...(input.issuer ? runFieldBindings(EXPENSE_RECEIPT_ISSUER_BINDINGS, input.issuer) : []),
+    ...validateExpenseReceiptPerson(input.counterparty, 'counterparty', {
+      placeholderAllowed: !isSale,
+      streetRequired: true,
+    }),
     ...(isSale ? validateSaleOnly(input) : validateReturnOnly(input)),
     ...validateApproval(input, stage, isSale),
     ...validateDocumentCurrency(input),
@@ -79,11 +88,19 @@ export function validateExpenseReceipt(
   ];
 }
 
+/** Karşı taraf ile iadeyi getiren arasındaki farklar. */
+export interface ExpenseReceiptPersonRules {
+  /** Dolgu TCKN kabul edilir mi? */
+  placeholderAllowed: boolean;
+  /** Açık adres zorunlu mu? Belge muhatabında evet (VUK 234/2, 509 GT IV.6.3/c), getirende hayır. */
+  streetRequired: boolean;
+}
+
 /** Gerçek kişi: kimlik, ad soyad ve adres. */
 export function validateExpenseReceiptPerson(
   person: ExpenseReceiptPersonInput | undefined,
   path: string,
-  placeholderAllowed: boolean,
+  { placeholderAllowed, streetRequired }: ExpenseReceiptPersonRules,
 ): ValidationError[] {
   if (!person) return [missingField(path, 'Kişi bilgisi eksik; ad soyad, kimlik ve adres girin')];
 
@@ -103,6 +120,11 @@ export function validateExpenseReceiptPerson(
   }
   if (!isNonEmpty(person.citySubdivisionName)) {
     errors.push(missingField(`${path}.citySubdivisionName`, 'Kişinin ilçesi eksik; ilçe girin'));
+  }
+  if (streetRequired && !isNonEmpty(person.streetName)) {
+    errors.push(
+      missingField(`${path}.streetName`, 'Kişinin açık adresi eksik; mahalle, cadde ve kapı numarasını girin'),
+    );
   }
   if (isForeign && !isNonEmpty(person.country)) {
     errors.push(missingField(`${path}.country`, 'Pasaportlu kişinin ülkesi eksik; ülke girin'));
@@ -181,6 +203,26 @@ function validateIdentity(
   ];
 }
 
+/**
+ * İadeyi getiren, belgedeki alıcıdan başka biridir; aynı numara iki rolde
+ * bulunamaz. Numara kişisel veri olduğu için hataya yazılmaz.
+ */
+function validateBringerIsAnother(
+  returnedBy: ExpenseReceiptPersonInput,
+  counterparty: ExpenseReceiptPersonInput | undefined,
+): ValidationError[] {
+  // Bozuk numara kendi hatasıyla bildirilmiştir.
+  if (validateIdentity(returnedBy, 'returnedBy', true).length > 0) return [];
+  if (returnedBy.identityNumber.toUpperCase() !== counterparty?.identityNumber?.toUpperCase()) return [];
+  return [
+    {
+      ...invalidValue('returnedBy.identityNumber', 'karşı tarafınkinden farklı kimlik numarası'),
+      message:
+        'İadeyi getiren ile müşteri aynı kimlik numarasını taşıyamaz; müşteri kendisi getirdiyse getiren kişiyi kaldırın, başkası getirdiyse onun numarasını yazın',
+    },
+  ];
+}
+
 /** Kargo ve sağlayıcı kimliği: rapor şeması ikisinde de VKN ister. Boş değeri çağıran bildirir. */
 function validateTaxId(taxId: string | undefined, path: string): ValidationError[] {
   if (!isNonEmpty(taxId) || VKN_REGEX.test(taxId)) return [];
@@ -241,11 +283,18 @@ function validateReturnOnly(input: ExpenseReceiptInput): ValidationError[] {
     );
   }
   references.forEach((reference, i) => {
-    errors.push(...runFieldBindings(returnReferenceBindings(i), reference));
+    const kind = reference.invoiceDocumentReference?.schemeId;
+    errors.push(...runFieldBindings(returnReferenceBindings(i, kind, input.issueDate), reference));
   });
 
   if (input.returnedBy) {
-    errors.push(...validateExpenseReceiptPerson(input.returnedBy, 'returnedBy', true));
+    errors.push(
+      ...validateExpenseReceiptPerson(input.returnedBy, 'returnedBy', {
+        placeholderAllowed: true,
+        streetRequired: false,
+      }),
+      ...validateBringerIsAnother(input.returnedBy, input.counterparty),
+    );
   }
 
   const { cargo } = input;

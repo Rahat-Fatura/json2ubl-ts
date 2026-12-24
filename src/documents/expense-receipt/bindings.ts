@@ -7,7 +7,7 @@
 
 import type { ExpenseReceiptInput } from './input';
 import type { ExpenseReceiptReturnKind } from './simple-input';
-import type { BillingReferenceInput } from '../../types/common';
+import type { BillingReferenceInput, PartyInput } from '../../types/common';
 import { ExpenseReceiptProfileId, ExpenseReceiptTypeCode } from '../../types/enums';
 import type { FieldBinding, FieldRule } from '../../ubltr/rules/field-rule';
 import type { ValidationStage } from '../../ubltr/rules/shared/validation-stage';
@@ -19,7 +19,8 @@ import {
   issueDateRangeRule,
   enumValueRule,
 } from '../../ubltr/rules/global/common-field-rules';
-import { invalidValue } from '../../ubltr/rules/validation-result';
+import { invalidFormat, invalidValue } from '../../ubltr/rules/validation-result';
+import { DATE_REGEX } from '../../ubltr/vocabulary/constants';
 
 /** Doğrulama aşaması. `session`da numara ve onay henüz olmayabilir. */
 export type ExpenseReceiptValidationStage = ValidationStage;
@@ -94,8 +95,62 @@ const returnKindRule: FieldRule = (value, { path }) =>
         },
       ];
 
-/** Tek bir iade bağının bağlamaları. */
-export function returnReferenceBindings(index: number): readonly FieldBinding<BillingReferenceInput>[] {
+/** 3 haneli birim kodu + 13 haneli sıra. */
+const EARSIV_INVOICE_NUMBER_REGEX = /^[A-Z0-9]{3}[0-9]{13}$/;
+
+const invoiceNumberRule: FieldRule = (value, { path }) =>
+  EARSIV_INVOICE_NUMBER_REGEX.test(value)
+    ? []
+    : [
+        {
+          ...invalidFormat(path, '3 büyük harf ya da rakam + 13 rakam', value),
+          message:
+            'e-Arşiv fatura numarası 16 hanedir: 3 büyük harf ya da rakam, ardından 13 rakam; numarayı faturadaki gibi yazın',
+        },
+      ];
+
+/** Satış, iadesinden sonra olamaz; aynı gün olabilir. */
+function notAfterIssueDateRule(issueDate: string): FieldRule {
+  return (value, { path }) =>
+    // Bozuk düzenleme tarihi kendi alanında bildirilir, onunla karşılaştırılmaz.
+    !DATE_REGEX.test(issueDate) || value <= issueDate
+      ? []
+      : [
+          {
+            ...invalidValue(path, `≤ ${issueDate}`, value),
+            message:
+              'İade edilen belgenin tarihi pusulanın düzenleme tarihinden sonra olamaz; belgenin üzerindeki tarihi yazın',
+          },
+        ];
+}
+
+/**
+ * Düzenleyenin pusulaya özgü zorunlu alanları (VUK 509 GT IV.6.3/a: vergi dairesi
+ * ve adres). Ortak `validateParty` bunları aramaz; öbür belgeler değişmez.
+ */
+export const EXPENSE_RECEIPT_ISSUER_BINDINGS: readonly FieldBinding<PartyInput>[] = [
+  {
+    path: 'issuer.taxOffice',
+    select: p => p.taxOffice,
+    presence: 'required',
+    missingMessage: 'Düzenleyenin vergi dairesi eksik; vergi dairesini girin',
+    rules: [],
+  },
+  {
+    path: 'issuer.streetName',
+    select: p => p.streetName,
+    presence: 'required',
+    missingMessage: 'Düzenleyenin açık adresi eksik; mahalle, cadde ve kapı numarasını girin',
+    rules: [],
+  },
+];
+
+/** Tek bir iade bağının bağlamaları. Numara biçimi yalnız e-Arşiv faturada denetlenir. */
+export function returnReferenceBindings(
+  index: number,
+  kind: string | undefined,
+  issueDate: string,
+): readonly FieldBinding<BillingReferenceInput>[] {
   const at = `billingReferences[${index}].invoiceDocumentReference`;
   return [
     {
@@ -110,14 +165,14 @@ export function returnReferenceBindings(index: number): readonly FieldBinding<Bi
       select: r => r.invoiceDocumentReference?.id,
       presence: 'required',
       missingMessage: 'İade edilen belgenin numarası eksik; fatura ya da fiş numarasını yazın',
-      rules: [],
+      rules: kind === 'EARSIV_FATURA' ? [invoiceNumberRule] : [],
     },
     {
       path: `${at}.issueDate`,
       select: r => r.invoiceDocumentReference?.issueDate,
       presence: 'required',
       missingMessage: 'İade edilen belgenin tarihi eksik; YYYY-AA-GG biçiminde yazın',
-      rules: [dateFormatRule],
+      rules: [dateFormatRule, notAfterIssueDateRule(issueDate)],
     },
   ];
 }

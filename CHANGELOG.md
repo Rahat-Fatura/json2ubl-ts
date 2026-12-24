@@ -20,6 +20,12 @@ Tüm önemli değişiklikler bu dosyada belgelenir. Format [Keep a Changelog](ht
   `_APPROVAL_METHOD_NOT_ALLOWED`, `_VAT_AND_WITHHOLDING`.
 - Miktar sıfırdan büyük, fiyat negatif olmayan, iskonto ve oranlar 0–100 arasında olmalıdır.
   Kargo firması ve onay sağlayıcısı 10 haneli VKN ile tanımlanır.
+- Mevzuatın zorunlu tuttuğu bilgiler eksikse belge kurulmaz (VUK 234/2, VUK 509 GT IV.6.3):
+  karşı tarafın açık adresi, düzenleyenin vergi dairesi ve açık adresi. İadeyi getirenin
+  açık adresi isteğe bağlıdır. Kural yalnız pusuladadır.
+- İade edilen belgenin tarihi düzenleme tarihinden sonra olamaz; e-Arşiv fatura numarası
+  3 büyük harf ya da rakam + 13 rakamdır, satış fişi numarası serbesttir. İadeyi getiren,
+  karşı tarafla aynı kimlik numarasını taşıyamaz.
 
 ### Bilinen durum
 
