@@ -25,6 +25,8 @@ Tüm önemli değişiklikler bu dosyada belgelenir. Format [Keep a Changelog](ht
   açık adresi isteğe bağlıdır. Kural yalnız pusuladadır.
 - İade edilen belgenin tarihi düzenleme tarihinden sonra olamaz; e-Arşiv fatura numarası
   3 büyük harf ya da rakam + 13 rakamdır, satış fişi numarası serbesttir.
+- Belgesi olmayan satışın iadesi (`returnReference.kind: 'BELGESIZ'`): `cbc:ID` boş, `cbc:IssueDate`
+  satışın tarihidir. İade edenin ve iadeyi getirenin TCKN'sinde kontrol haneleri aranır.
 
 ### Bilinen durum
 

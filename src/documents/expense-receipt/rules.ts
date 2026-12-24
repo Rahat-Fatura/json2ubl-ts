@@ -28,6 +28,7 @@ import type {
 import type { ExpenseReceiptValidationStage } from './bindings';
 import {
   EXPENSE_RECEIPT_ISSUER_BINDINGS,
+  UNDOCUMENTED_RETURN_KIND,
   expenseReceiptHeaderBindings,
   returnReferenceBindings,
 } from './bindings';
@@ -43,6 +44,8 @@ import { isNonEmpty } from '../../utils/formatters';
 /** Kimliği bilinmeyen alıcıya kesilen faturadaki dolgu TCKN. */
 const PLACEHOLDER_TCKN = '11111111111';
 const PASSPORT_REGEX = /^[A-Za-z0-9]{5,20}$/;
+/** Tek rakamın tekrarı: hiç kimsenin TCKN'si değildir. */
+const REPEATED_DIGIT_REGEX = /^(\d)\1{10}$/;
 /** `splitPersonName` tek kelimelik adda soyada bunu yazar. */
 const NO_FAMILY_NAME = '.';
 /** Kayan nokta farkı için kuruş toleransı (e-MM ile aynı). */
@@ -80,6 +83,7 @@ export function validateExpenseReceipt(
     ...validateExpenseReceiptPerson(input.counterparty, 'counterparty', {
       placeholderAllowed: !isSale,
       streetRequired: true,
+      verifiedTcknRequired: !isSale && isUndocumentedReturn(input),
     }),
     ...(isSale ? validateSaleOnly(input) : validateReturnOnly(input)),
     ...validateApproval(input, stage, isSale),
@@ -94,17 +98,26 @@ export interface ExpenseReceiptPersonRules {
   placeholderAllowed: boolean;
   /** Açık adres zorunlu mu? Belge muhatabında evet (VUK 234/2, 509 GT IV.6.3/c), getirende hayır. */
   streetRequired: boolean;
+  /** Kimlik yalnız kontrol haneleri tutan bir TCKN mi olabilir? Belgesiz iadede satışı kişiye bağlayan başka kanıt yoktur. */
+  verifiedTcknRequired: boolean;
+}
+
+function isUndocumentedReturn({ billingReferences }: ExpenseReceiptInput): boolean {
+  return (billingReferences ?? []).some(
+    reference => reference.invoiceDocumentReference?.schemeId === UNDOCUMENTED_RETURN_KIND,
+  );
 }
 
 /** Gerçek kişi: kimlik, ad soyad ve adres. */
 export function validateExpenseReceiptPerson(
   person: ExpenseReceiptPersonInput | undefined,
   path: string,
-  { placeholderAllowed, streetRequired }: ExpenseReceiptPersonRules,
+  { placeholderAllowed, streetRequired, verifiedTcknRequired }: ExpenseReceiptPersonRules,
 ): ValidationError[] {
   if (!person) return [missingField(path, 'Kişi bilgisi eksik; ad soyad, kimlik ve adres girin')];
 
   const errors = validateIdentity(person, path, placeholderAllowed);
+  if (verifiedTcknRequired && errors.length === 0) errors.push(...validateVerifiedTckn(person, path));
   const isForeign = person.identityScheme === 'PASAPORTNO';
 
   if (!isNonEmpty(person.firstName)) {
@@ -203,6 +216,57 @@ function validateIdentity(
   ];
 }
 
+/** Biçimi `validateIdentity`den geçmiş kimlik: TCKN mi, bir kişiye ait olabilir mi? */
+function validateVerifiedTckn(
+  { identityScheme, identityNumber }: ExpenseReceiptPersonInput,
+  path: string,
+): ValidationError[] {
+  const at = `${path}.identityNumber`;
+  const number = identityNumber ?? '';
+
+  if (identityScheme !== 'TCKN') {
+    return [
+      reject(
+        'EXPENSE_RECEIPT_IDENTITY_INVALID',
+        at,
+        "Belgesi olmayan satışın iadesinde kişi TCKN ile tanımlanır; pasaport yerine kişinin TCKN'sini girin",
+      ),
+    ];
+  }
+  if (REPEATED_DIGIT_REGEX.test(number)) {
+    return [
+      reject(
+        'EXPENSE_RECEIPT_IDENTITY_PLACEHOLDER',
+        at,
+        "Belgesi olmayan satışın iadesinde aynı rakamın tekrarı TCKN yerine kullanılamaz; kişinin kendi TCKN'sini girin",
+      ),
+    ];
+  }
+  if (!hasValidTcknChecksum(number)) {
+    return [
+      reject(
+        'EXPENSE_RECEIPT_IDENTITY_INVALID',
+        at,
+        'TCKN geçerli değil: kontrol haneleri tutmuyor; numarayı kişinin kimliğinden kontrol edin',
+      ),
+    ];
+  }
+  return [];
+}
+
+/** 11 rakamlı dizginin TCKN kontrol haneleri. İlk hane 0 olamaz. */
+function hasValidTcknChecksum(number: string): boolean {
+  const digits = Array.from(number, Number);
+  const sum = (from: number, to: number, step: number) => {
+    let total = 0;
+    for (let i = from; i < to; i += step) total += digits[i]!;
+    return total;
+  };
+  // Resmî tanım tekler×7 − çiftler; mod 10'da −1 ile 9 aynıdır ve sonuç eksiye düşmez.
+  const tenth = (sum(0, 9, 2) * 7 + sum(1, 9, 2) * 9) % 10;
+  return digits[0] !== 0 && digits[9] === tenth && digits[10] === sum(0, 10, 1) % 10;
+}
+
 /** Kargo ve sağlayıcı kimliği: rapor şeması ikisinde de VKN ister. Boş değeri çağıran bildirir. */
 function validateTaxId(taxId: string | undefined, path: string): ValidationError[] {
   if (!isNonEmpty(taxId) || VKN_REGEX.test(taxId)) return [];
@@ -247,7 +311,7 @@ function validateReturnOnly(input: ExpenseReceiptInput): ValidationError[] {
       reject(
         'EXPENSE_RECEIPT_RETURN_REFERENCE_REQUIRED',
         'billingReferences',
-        'IADE pusulası satış belgesine bağlanır; e-Arşiv fatura ya da satış fişinin bilgilerini girin',
+        'IADE pusulası satışa bağlanır; e-Arşiv fatura ya da satış fişinin bilgilerini, belge yoksa satış tarihini girin',
       ),
     );
   }
@@ -272,6 +336,7 @@ function validateReturnOnly(input: ExpenseReceiptInput): ValidationError[] {
       ...validateExpenseReceiptPerson(input.returnedBy, 'returnedBy', {
         placeholderAllowed: true,
         streetRequired: false,
+        verifiedTcknRequired: isUndocumentedReturn(input),
       }),
     );
   }

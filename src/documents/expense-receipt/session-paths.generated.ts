@@ -278,18 +278,18 @@ export const ExpenseReceiptSessionPaths = {
 
   /**
    * Belge türü — referansın `schemeID` değeri.
-   * Expected type: 'EARSIV_FATURA' | 'SATIS_FISI'
+   * Expected type: 'EARSIV_FATURA' | 'SATIS_FISI' | 'BELGESIZ'
    */
   returnReferenceKind: 'returnReference.kind',
 
   /**
-   * Belge numarası.
-   * Expected type: string
+   * Belge numarası — `BELGESIZ` iadede yazılmaz, öbür türlerde zorunludur.
+   * Expected type: string | undefined
    */
   returnReferenceNumber: 'returnReference.number',
 
   /**
-   * Belge tarihi — `YYYY-MM-DD`.
+   * Belgenin tarihi, `BELGESIZ` iadede satışın tarihi — `YYYY-MM-DD`.
    * Expected type: string
    */
   returnReferenceDate: 'returnReference.date',
@@ -465,8 +465,8 @@ export interface ExpenseReceiptSessionPathMap {
   'returnedBy.taxOffice': string | undefined;
   'returnedBy.phone': string | undefined;
   'returnedBy.email': string | undefined;
-  'returnReference.kind': 'EARSIV_FATURA' | 'SATIS_FISI';
-  'returnReference.number': string;
+  'returnReference.kind': 'EARSIV_FATURA' | 'SATIS_FISI' | 'BELGESIZ';
+  'returnReference.number': string | undefined;
   'returnReference.date': string;
   'cargo.taxId': string;
   'cargo.name': string;
@@ -620,8 +620,8 @@ export interface ExpenseReceiptSessionUpdateOverloads {
   update(path: 'returnedBy.taxOffice', value: string | undefined): void;
   update(path: 'returnedBy.phone', value: string | undefined): void;
   update(path: 'returnedBy.email', value: string | undefined): void;
-  update(path: 'returnReference.kind', value: 'EARSIV_FATURA' | 'SATIS_FISI'): void;
-  update(path: 'returnReference.number', value: string): void;
+  update(path: 'returnReference.kind', value: 'EARSIV_FATURA' | 'SATIS_FISI' | 'BELGESIZ'): void;
+  update(path: 'returnReference.number', value: string | undefined): void;
   update(path: 'returnReference.date', value: string): void;
   update(path: 'cargo.taxId', value: string): void;
   update(path: 'cargo.name', value: string): void;

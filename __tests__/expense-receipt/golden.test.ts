@@ -91,6 +91,18 @@ describe('e-Gider Pusulası künyesi', () => {
     expect(receiptReturn).toContain('<cbc:IssueDate>2026-12-05</cbc:IssueDate>');
     expect(buildXml('a-satis-sms')).not.toContain('cac:BillingReference');
   });
+
+  it('belgesiz iadede kimlik elemanı boş değerle durur: GİB`in belgesiz örneğindeki blok', () => {
+    const { xml } = new SimpleExpenseReceiptBuilder({ validationLevel: 'strict' }).build({
+      ...inputOf('h-iade-belgesiz'),
+      returnReference: { kind: 'BELGESIZ', date: '2026-02-01' },
+    });
+    expect(block(xml, 'BillingReference').replace(/\n\s*/g, '')).toBe(
+      '<cac:BillingReference><cac:InvoiceDocumentReference>' +
+        '<cbc:ID schemeID="BELGESIZ"/><cbc:IssueDate>2026-02-01</cbc:IssueDate>' +
+        '</cac:InvoiceDocumentReference></cac:BillingReference>',
+    );
+  });
 });
 
 describe('e-Gider Pusulası tarafları ve onay', () => {
@@ -217,6 +229,14 @@ describe('e-Gider Pusulası taslak önizlemesi (buildUnsafe)', () => {
   it.each(['kind', 'number', 'date'])('yarım returnReference önizlemeyi düşürmez: %s boş', field => {
     const returnReference = { ...inputOf('c-iade-sms').returnReference!, [field]: '' };
     expect(previewXml('c-iade-sms', { returnReference })).not.toContain('cac:BillingReference');
+  });
+
+  it('belgesiz iade: tarih yoksa bağ yazılmaz, yanlışlıkla verilen numara XML`e geçmez', () => {
+    const preview = (fields: { number?: string; date: string }) =>
+      previewXml('h-iade-belgesiz', { returnReference: { kind: 'BELGESIZ', ...fields } });
+    expect(preview({ date: '' })).not.toContain('cac:BillingReference');
+    expect(preview({ number: 'FIS-0042', date: '2026-12-06' })).toContain('<cbc:ID schemeID="BELGESIZ"/>');
+    expect(preview({ number: 'FIS-0042', date: '2026-12-06' })).not.toContain('FIS-0042');
   });
 
   it.each(['taxId', 'name', 'licenseNumber', 'city', 'district'])(

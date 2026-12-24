@@ -14,8 +14,8 @@ import type { EArchiveSendMethod } from '../../ubltr/mapping/earsiv-mapping';
 /** `SATIS`: KDV mükellefi olmayan kişiden alım ya da depozitolu ambalajın geri alınması. `IADE`: nihai tüketicinin iadesi. */
 export type ExpenseReceiptType = 'SATIS' | 'IADE';
 
-/** İade edilen satışın belgesi. */
-export type ExpenseReceiptReturnKind = 'EARSIV_FATURA' | 'SATIS_FISI';
+/** İade edilen satışın belgesi. `BELGESIZ`: satışın belgesi yok, yalnız tarihi biliniyor. */
+export type ExpenseReceiptReturnKind = 'EARSIV_FATURA' | 'SATIS_FISI' | 'BELGESIZ';
 
 /** Kişinin onay yöntemi: SMS kodu ya da iade kodu. */
 export type ExpenseReceiptApprovalMethod = 'SMS' | 'IADEKODU';
@@ -46,13 +46,13 @@ export interface SimpleExpenseReceiptPersonInput {
   email?: string;
 }
 
-/** İadenin bağlandığı satış belgesi. */
+/** İadenin bağlandığı satış. */
 export interface SimpleExpenseReceiptReturnReferenceInput {
   /** Belge türü — referansın `schemeID` değeri. */
   kind: ExpenseReceiptReturnKind;
-  /** Belge numarası. */
-  number: string;
-  /** Belge tarihi — `YYYY-MM-DD`. */
+  /** Belge numarası — `BELGESIZ` iadede yazılmaz, öbür türlerde zorunludur. */
+  number?: string;
+  /** Belgenin tarihi, `BELGESIZ` iadede satışın tarihi — `YYYY-MM-DD`. */
   date: string;
 }
 

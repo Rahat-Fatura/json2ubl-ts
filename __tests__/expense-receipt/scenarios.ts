@@ -1,5 +1,5 @@
 /**
- * e-Gider Pusulası senaryoları — yedi dal, hepsi determinist.
+ * e-Gider Pusulası senaryoları — sekiz dal, hepsi determinist.
  *
  *   a — SATIS, SMS onaylı, KDV %0
  *   b — SATIS, stopajlı, kod onayın kendi telefonuna gitmiş
@@ -8,6 +8,7 @@
  *   e — IADE, malı müşteri yerine başkası getirmiş (onay onda)
  *   f — IADE, pasaportlu yabancı
  *   g — IADE, dövizli ve iskontolu
+ *   h — IADE, satışın belgesi yok
  *
  * Kimlik, ad, adres ve tutarların tamamı uydurmadır.
  */
@@ -164,6 +165,16 @@ export const EXPENSE_RECEIPT_SCENARIOS: readonly ExpenseReceiptScenario[] = [
         { name: 'Yazılım kutusu', quantity: 3, price: 33.33, vatPercent: 20, allowancePercent: 10 },
         { name: 'Kablo', quantity: 1, price: 12.35, vatPercent: 20 },
       ],
+    }),
+  },
+  {
+    slug: 'h-iade-belgesiz',
+    description: 'Satışın belgesi yok; bağda yalnız satış tarihi var',
+    input: base({
+      type: 'IADE',
+      returnReference: { kind: 'BELGESIZ', date: '2026-12-06' },
+      counterparty: { ...PERSON, taxNumber: '10000000146' },
+      lines: [{ name: 'Oyuncak', quantity: 1, price: 500, vatPercent: 20 }],
     }),
   },
 ];

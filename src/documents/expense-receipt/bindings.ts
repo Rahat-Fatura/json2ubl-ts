@@ -25,8 +25,15 @@ import { DATE_REGEX } from '../../ubltr/vocabulary/constants';
 /** Doğrulama aşaması. `session`da numara ve onay henüz olmayabilir. */
 export type ExpenseReceiptValidationStage = ValidationStage;
 
+/** Satışın belgesi yok: bağda numara bulunmaz, tarih satışın tarihidir. */
+export const UNDOCUMENTED_RETURN_KIND: ExpenseReceiptReturnKind = 'BELGESIZ';
+
 /** İade bağında kabul edilen belge türleri. */
-const RETURN_KINDS: readonly ExpenseReceiptReturnKind[] = ['EARSIV_FATURA', 'SATIS_FISI'];
+const RETURN_KINDS: readonly ExpenseReceiptReturnKind[] = [
+  'EARSIV_FATURA',
+  'SATIS_FISI',
+  UNDOCUMENTED_RETURN_KIND,
+];
 
 /** Künye bağlamaları — numara yalnız `document` aşamasında zorunludur. */
 export function expenseReceiptHeaderBindings(
@@ -91,7 +98,7 @@ const returnKindRule: FieldRule = (value, { path }) =>
     : [
         {
           ...invalidValue(path, RETURN_KINDS.join('|'), value),
-          message: 'İade edilen belge e-Arşiv fatura ya da satış fişi olmalıdır; belgesiz iade desteklenmez',
+          message: 'İade e-Arşiv faturaya, satış fişine ya da belgesi olmayan bir satışa bağlanır; türü düzeltin',
         },
       ];
 
@@ -109,18 +116,37 @@ const invoiceNumberRule: FieldRule = (value, { path }) =>
         },
       ];
 
+/** Belgesiz iadede numara yazılmaz: boş `cbc:ID` rapora da boş gider. */
+const undocumentedNumberRule: FieldRule = (_value, { path }) => [
+  {
+    code: 'EXPENSE_RECEIPT_FIELD_NOT_ALLOWED',
+    path,
+    message: 'Belgesi olmayan satışın iadesinde belge numarası bulunamaz; numarayı silin ya da belge türünü seçin',
+  },
+];
+
+/** Tarihin takvimde olduğu yalnız belgesiz iadede denetlenir: karşılaştırılacak bir belge yoktur. */
+const saleDateRule: FieldRule = (value, { path }) => {
+  const day = DATE_REGEX.test(value) ? new Date(`${value}T00:00:00Z`) : undefined;
+  const isCalendarDay = day && !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value);
+  return isCalendarDay
+    ? []
+    : [
+        {
+          ...invalidFormat(path, 'YYYY-MM-DD', value),
+          message: 'Satış tarihi geçerli bir gün olmalıdır; YYYY-AA-GG biçiminde yazın',
+        },
+      ];
+};
+
 /** Satış, iadesinden sonra olamaz; aynı gün olabilir. */
-function notAfterIssueDateRule(issueDate: string): FieldRule {
+function notAfterIssueDateRule(issueDate: string, message: string): FieldRule {
   return (value, { path }) =>
     // Bozuk düzenleme tarihi kendi alanında bildirilir, onunla karşılaştırılmaz.
     !DATE_REGEX.test(issueDate) || value <= issueDate
       ? []
       : [
-          {
-            ...invalidValue(path, `≤ ${issueDate}`, value),
-            message:
-              'İade edilen belgenin tarihi pusulanın düzenleme tarihinden sonra olamaz; belgenin üzerindeki tarihi yazın',
-          },
+          { ...invalidValue(path, `≤ ${issueDate}`, value), message },
         ];
 }
 
@@ -145,34 +171,51 @@ export const EXPENSE_RECEIPT_ISSUER_BINDINGS: readonly FieldBinding<PartyInput>[
   },
 ];
 
-/** Tek bir iade bağının bağlamaları. Numara biçimi yalnız e-Arşiv faturada denetlenir. */
+/** Tek bir iade bağının bağlamaları. Numara biçimi yalnız e-Arşiv faturada denetlenir, belgesiz iadede numara olmaz. */
 export function returnReferenceBindings(
   index: number,
   kind: string | undefined,
   issueDate: string,
 ): readonly FieldBinding<BillingReferenceInput>[] {
   const at = `billingReferences[${index}].invoiceDocumentReference`;
+  const isUndocumented = kind === UNDOCUMENTED_RETURN_KIND;
   return [
     {
       path: `${at}.schemeId`,
       select: r => r.invoiceDocumentReference?.schemeId,
       presence: 'required',
-      missingMessage: 'İade edilen belgenin türü eksik; EARSIV_FATURA ya da SATIS_FISI yazın',
+      missingMessage: 'İade edilen belgenin türü eksik; e-Arşiv fatura, satış fişi ya da belge yok seçeneğini seçin',
       rules: [returnKindRule],
     },
     {
       path: `${at}.id`,
       select: r => r.invoiceDocumentReference?.id,
-      presence: 'required',
+      presence: isUndocumented ? 'optional' : 'required',
       missingMessage: 'İade edilen belgenin numarası eksik; fatura ya da fiş numarasını yazın',
-      rules: kind === 'EARSIV_FATURA' ? [invoiceNumberRule] : [],
+      rules: isUndocumented ? [undocumentedNumberRule] : kind === 'EARSIV_FATURA' ? [invoiceNumberRule] : [],
     },
     {
       path: `${at}.issueDate`,
       select: r => r.invoiceDocumentReference?.issueDate,
       presence: 'required',
-      missingMessage: 'İade edilen belgenin tarihi eksik; YYYY-AA-GG biçiminde yazın',
-      rules: [dateFormatRule, notAfterIssueDateRule(issueDate)],
+      missingMessage: isUndocumented
+        ? 'Satış tarihi eksik; satışın yapıldığı günü YYYY-AA-GG biçiminde yazın'
+        : 'İade edilen belgenin tarihi eksik; YYYY-AA-GG biçiminde yazın',
+      rules: isUndocumented
+        ? [
+            saleDateRule,
+            notAfterIssueDateRule(
+              issueDate,
+              'Satış tarihi pusulanın düzenleme tarihinden sonra olamaz; satışın yapıldığı günü yazın',
+            ),
+          ]
+        : [
+            dateFormatRule,
+            notAfterIssueDateRule(
+              issueDate,
+              'İade edilen belgenin tarihi pusulanın düzenleme tarihinden sonra olamaz; belgenin üzerindeki tarihi yazın',
+            ),
+          ],
     },
   ];
 }

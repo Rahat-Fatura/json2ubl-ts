@@ -135,7 +135,7 @@ export function mapSimpleToExpenseReceiptInput(
   if (simple.returnReference) {
     const { kind, number, date } = simple.returnReference;
     result.billingReferences = [
-      { invoiceDocumentReference: { id: number, issueDate: date, schemeId: kind } },
+      { invoiceDocumentReference: { id: number ?? '', issueDate: date, schemeId: kind } },
     ];
   }
   if (simple.cargo) result.cargo = simple.cargo;

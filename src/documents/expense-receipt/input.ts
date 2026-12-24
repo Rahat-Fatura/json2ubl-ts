@@ -122,7 +122,7 @@ export interface ExpenseReceiptInput {
   counterparty: ExpenseReceiptPersonInput;
   /** İadeyi müşteri adına getiren kişi. */
   returnedBy?: ExpenseReceiptPersonInput;
-  /** İade edilen satışın belgesi — `schemeId` `EARSIV_FATURA` | `SATIS_FISI`. */
+  /** İade edilen satışın belgesi — `schemeId` `EARSIV_FATURA` | `SATIS_FISI` | `BELGESIZ` (numarasız). */
   billingReferences?: BillingReferenceInput[];
   /** Kargo firması — `cac:Delivery/cac:DeliveryParty`. */
   cargo?: SimpleExpenseReceiptCargoInput;

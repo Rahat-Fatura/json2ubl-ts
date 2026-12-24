@@ -87,6 +87,16 @@ describe('ExpenseReceiptSession', () => {
     expect(codes(session)).toEqual([]);
   });
 
+  it('faturalı iade → belgesiz: eski numara dururken ret, silinince temiz ve numara yolu açık kalır', () => {
+    const { session, pathErrors } = open(seed('c-'));
+    session.update(Paths.returnReferenceKind, 'BELGESIZ');
+    expect(codes(session)).toEqual(['EXPENSE_RECEIPT_FIELD_NOT_ALLOWED']);
+    session.update(Paths.returnReferenceNumber, '');
+    expect(codes(session)).toEqual([]);
+    expect(session.buildXml()).toContain('<cbc:ID schemeID="BELGESIZ"/>');
+    expect(pathErrors).toEqual([]);
+  });
+
   it('lines[0].vatPercent güncellemesi calculated olayında ödeneceği değiştirir', () => {
     const { session } = open(seed('c-'));
     const payables: number[] = [];

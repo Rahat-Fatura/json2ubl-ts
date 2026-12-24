@@ -309,6 +309,16 @@ describe('e-Gider Pusulası basit → ham eşleme', () => {
     ]);
   });
 
+  it('belgesiz iadede ham bağın kimliği boş dizgidir', () => {
+    const input = mapSimpleToExpenseReceiptInput(
+      receipt('IADE', [{ price: 100 }], { returnReference: { kind: 'BELGESIZ', date: '2026-12-01' } }),
+    );
+
+    expect(input.billingReferences).toEqual([
+      { invoiceDocumentReference: { id: '', issueDate: '2026-12-01', schemeId: 'BELGESIZ' } },
+    ]);
+  });
+
   it('TCKN`li kişi: ad son boşluktan bölünür, adres ve iletişim taşınır', () => {
     const input = mapSimpleToExpenseReceiptInput(
       receipt('SATIS', [{ price: 100 }], {

@@ -32,6 +32,7 @@ const refund = (overrides?: Partial<SimpleExpenseReceiptInput>) => scenario('c-i
 const cargoRefund = () => scenario('d-iade-iadekodu-kargo');
 const broughtRefund = () => scenario('e-iade-getiren-baskasi');
 const passportRefund = () => scenario('f-iade-pasaportlu');
+const undocumentedRefund = (overrides?: Partial<SimpleExpenseReceiptInput>) => scenario('h-iade-belgesiz', overrides);
 
 /** Alt nesnenin yalnız verilen alanlarını değiştirir. */
 function patch(input: SimpleExpenseReceiptInput, part: Part, fields: object): SimpleExpenseReceiptInput {
@@ -198,7 +199,14 @@ describe('e-Gider Pusulası — iade bağı', () => {
     ['tarih boş', reference({ date: '' }), [`MISSING_FIELD ${at}.issueDate`], refund()],
     ['tür boş', reference({ kind: '' }), [`MISSING_FIELD ${at}.schemeId`], refund()],
     ['tarih biçimi', reference({ date: '01.12.2026' }), [`INVALID_FORMAT ${at}.issueDate`], reference({ date: '2026-12-01' })],
-    ['BELGESIZ', reference({ kind: 'BELGESIZ' }), [`INVALID_VALUE ${at}.schemeId`], reference({ kind: 'SATIS_FISI' })],
+    ['tür küme dışı', reference({ kind: 'FATURA' }), [`INVALID_VALUE ${at}.schemeId`], reference({ kind: 'SATIS_FISI' })],
+    ['faturada numara hiç yok', reference({ number: undefined }), [`MISSING_FIELD ${at}.id`], refund()],
+    [
+      'satış fişinde numara hiç yok',
+      reference({ kind: 'SATIS_FISI', number: undefined }),
+      [`MISSING_FIELD ${at}.id`],
+      reference({ kind: 'SATIS_FISI', number: '1' }),
+    ],
   ]);
 
   it('birden çok bağ ret, tek bağ kabul; boş dizi bağ sayılmaz', () => {
@@ -221,6 +229,110 @@ describe('e-Gider Pusulası — iade bağı', () => {
   });
 });
 
+describe('e-Gider Pusulası — belgesiz iade', () => {
+  const at = 'billingReferences[0].invoiceDocumentReference';
+  const invalid = 'EXPENSE_RECEIPT_IDENTITY_INVALID counterparty.identityNumber';
+  const placeholder = 'EXPENSE_RECEIPT_IDENTITY_PLACEHOLDER counterparty.identityNumber';
+  const reference = (fields: object) => patch(undocumentedRefund(), 'returnReference', fields);
+  const person = (fields: object) => patch(undocumentedRefund(), 'counterparty', fields);
+  const invoiceRefundBy = (taxNumber: string) => patch(refund(), 'counterparty', { taxNumber });
+  const broughtBy = (fields: object) =>
+    undocumentedRefund({ returnedBy: { ...broughtRefund().returnedBy!, taxNumber: '10000000146', ...fields } });
+  const passport = { taxNumber: undefined, passportNumber: 'X0000001', country: 'Almanya' };
+
+  checkCases([
+    [
+      'SATIS`ta olmaz; kişinin TCKN`si bu yüzden ayrıca sorgulanmaz',
+      sale({
+        returnReference: undocumentedRefund().returnReference,
+        counterparty: { ...sale().counterparty, taxNumber: '12345678901' },
+      }),
+      ['EXPENSE_RECEIPT_FIELD_NOT_ALLOWED billingReferences'],
+      undocumentedRefund(),
+    ],
+    [
+      'numara yazılmaz; boşluk numara sayılmaz',
+      reference({ number: '0042' }),
+      [`EXPENSE_RECEIPT_FIELD_NOT_ALLOWED ${at}.id`],
+      reference({ number: ' ' }),
+    ],
+    ['satış tarihi yok', reference({ date: undefined }), [`MISSING_FIELD ${at}.issueDate`], undocumentedRefund()],
+    [
+      'satış tarihi düzenlemeden sonra olamaz; aynı gün kabul',
+      reference({ date: '2026-12-21' }),
+      [`INVALID_VALUE ${at}.issueDate`],
+      reference({ date: '2026-12-20' }),
+    ],
+    [
+      'satış tarihi takvimde olan bir gündür',
+      reference({ date: '2026-02-30' }),
+      [`INVALID_FORMAT ${at}.issueDate`],
+      reference({ date: '2026-02-28' }),
+    ],
+    ['on üçüncü ay', reference({ date: '2025-13-01' }), [`INVALID_FORMAT ${at}.issueDate`], reference({ date: '2025-12-01' })],
+    ['tarih biçimi', reference({ date: '01.12.2026' }), [`INVALID_FORMAT ${at}.issueDate`], reference({ date: '2026-12-01' })],
+    ['pasaport kabul edilmez; faturalı iadede edilir', person(passport), [invalid], passportRefund()],
+    ['TCKN yok', person({ taxNumber: undefined }), [invalid], undocumentedRefund()],
+    ['TCKN 10 hane', person({ taxNumber: '1000000014' }), [invalid], undocumentedRefund()],
+    [
+      'dolgu TCKN ret, faturalı iadede kabul',
+      person({ taxNumber: '11111111111' }),
+      [placeholder],
+      invoiceRefundBy('11111111111'),
+    ],
+    ['aynı rakamın tekrarı da dolgudur', person({ taxNumber: '22222222222' }), [placeholder], invoiceRefundBy('22222222222')],
+    // Her numarada yalnız adı geçen kural bozuktur; öbür kontrol hanesi tutar.
+    ['ilk hane 0 olamaz', person({ taxNumber: '01000000090' }), [invalid], invoiceRefundBy('01000000090')],
+    ['10. hane tutmuyor', person({ taxNumber: '10000000157' }), [invalid], invoiceRefundBy('10000000157')],
+    ['11. hane tutmuyor', person({ taxNumber: '10000000145' }), [invalid], invoiceRefundBy('10000000145')],
+    ['çift sıradaki haneler de hesaba girer', person({ taxNumber: '12345678901' }), [invalid], person({ taxNumber: '11111111110' })],
+    [
+      'getirenin TCKN`si de denetlenir; satış fişli iadede denetlenmez',
+      broughtBy({ taxNumber: '12345678901' }),
+      ['EXPENSE_RECEIPT_IDENTITY_INVALID returnedBy.identityNumber'],
+      broughtRefund(),
+    ],
+    [
+      'getiren dolgu TCKN kullanamaz',
+      broughtBy({ taxNumber: '11111111111' }),
+      ['EXPENSE_RECEIPT_IDENTITY_PLACEHOLDER returnedBy.identityNumber'],
+      broughtBy({}),
+    ],
+    ['getiren pasaportlu olamaz', broughtBy(passport), ['EXPENSE_RECEIPT_IDENTITY_INVALID returnedBy.identityNumber'], broughtBy({})],
+    [
+      'onay ve açık adres yine zorunludur',
+      { ...person({ address: '' }), approval: undefined },
+      ['MISSING_FIELD counterparty.streetName', 'EXPENSE_RECEIPT_APPROVAL_REQUIRED approval'],
+      undocumentedRefund(),
+    ],
+  ]);
+
+  it('kurallar oturum aşamasında da çalışır', () => {
+    const input = raw({ ...person({ taxNumber: '12345678901' }), returnReference: { kind: 'BELGESIZ', number: '7', date: '' } });
+    const expected = [invalid, `EXPENSE_RECEIPT_FIELD_NOT_ALLOWED ${at}.id`, `MISSING_FIELD ${at}.issueDate`];
+    expect(problems(input, 'session')).toEqual(expected);
+    expect(problems(input, 'document')).toEqual(expected);
+  });
+
+  it('hata cümlesinde tür kodu, hata nesnesinde TCKN geçmez', () => {
+    const errors = [
+      person({ taxNumber: '12345678901' }),
+      person({ taxNumber: '22222222222' }),
+      person(passport),
+      reference({ number: '7' }),
+      reference({ date: '' }),
+      reference({ date: '2026-02-30' }),
+      reference({ date: '2026-12-21' }),
+      reference({ kind: '' }),
+      reference({ kind: 'FATURA' }),
+      refund({ returnReference: undefined }),
+    ].map(input => validateExpenseReceipt(raw(input)));
+    expect(errors.every(found => found.length > 0)).toBe(true);
+    expect(errors.flat().map(e => e.message).join('\n')).not.toMatch(/BELGESIZ/);
+    expect(JSON.stringify(errors)).not.toMatch(/12345678901|22222222222/);
+  });
+});
+
 /** GİB pusula paketindeki dört örnek belgenin künye değerleri; kişiler uydurmadır. */
 describe('e-Gider Pusulası — GİB örnekleri', () => {
   const issued = { datetime: '2026-03-01T14:30:00', deliveryDate: '2026-02-01' };
@@ -231,14 +343,17 @@ describe('e-Gider Pusulası — GİB örnekleri', () => {
     ['SATIS', sale({ ...issued, deliveryDate: '2026-03-01' })],
     ['IADE, SMS kodu, satış fişi 001', refund({ ...issued, returnedBy, returnReference: { ...invoice, kind: 'SATIS_FISI', number: '001' } })],
     ['IADE, iade kodu, kargo', { ...cargoRefund(), ...issued, returnedBy, returnReference: invoice }],
+    // Örnekteki 12345678901 kontrol hanesini tutmaz; GİB aynı satırda gerçek TCKN ister.
+    [
+      'IADE, belgesiz',
+      undocumentedRefund({
+        ...issued,
+        returnedBy: { ...returnedBy!, taxNumber: '10000000146' },
+        returnReference: { kind: 'BELGESIZ', date: '2026-02-01' },
+      }),
+    ],
   ])('%s kabul edilir', (_name, input) => {
     expect(problems(raw(input))).toEqual([]);
-  });
-
-  it('IADE, belgesiz: desteklenmez, yalnız türü ve boş numarası bildirilir', () => {
-    const at = 'billingReferences[0].invoiceDocumentReference';
-    const input = refund({ ...issued, returnReference: { ...invoice, kind: 'BELGESIZ' as never, number: '' } });
-    expect(problems(raw(input))).toEqual([`INVALID_VALUE ${at}.schemeId`, `MISSING_FIELD ${at}.id`]);
   });
 });
 

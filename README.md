@@ -1176,9 +1176,12 @@ const { xml } = new SimpleExpenseReceiptBuilder({ validationLevel: 'strict' }).b
   `address` alanı. `returnedBy.address` isteğe bağlıdır.
 - **`SATIS`**: `incomeTaxWithholdingPercent` (`0003`) kalem bazında verilir; aynı belgede KDV ile birlikte olamaz. Onay
   yalnız `SMS`.
-- **`IADE`**: tek bir `returnReference` zorunlu (`EARSIV_FATURA` ya da `SATIS_FISI`); tarihi düzenleme tarihinden
-  sonra olamaz, fatura numarası 16 hanedir (3 büyük harf ya da rakam + 13 rakam). İadeyi başkası getirdiyse
-  `returnedBy` verilir ve onay ona yazılır. `cargo` verilirse onay yöntemi `IADEKODU` olmalıdır.
+- **`IADE`**: tek bir `returnReference` zorunlu (`EARSIV_FATURA`, `SATIS_FISI` ya da `BELGESIZ`); tarihi düzenleme
+  tarihinden sonra olamaz, fatura numarası 16 hanedir (3 büyük harf ya da rakam + 13 rakam). İadeyi başkası
+  getirdiyse `returnedBy` verilir ve onay ona yazılır. `cargo` verilirse onay yöntemi `IADEKODU` olmalıdır.
+- **Belgesi olmayan satışın iadesi**: `returnReference: { kind: 'BELGESIZ', date: '2026-12-01' }`. Numara yazılmaz,
+  `date` satışın tarihidir. İade eden ve varsa `returnedBy` TCKN ile tanımlanır; kontrol haneleri tutmayan ya da tek
+  rakamın tekrarı olan numara ret edilir. Numaranın o kişiye ait olduğunu kütüphane doğrulamaz.
 - **Ödenecek** = satır toplamı − iskonto + KDV − stopaj.
 - **Taslak**: `buildUnsafe` ve `ExpenseReceiptSession` onaysız, numarasız belgeyi önizler; yarım bırakılan onay, iade
   belgesi ve kargo XML'e yazılmaz. `build` bunları hata olarak bildirir.

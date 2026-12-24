@@ -28,6 +28,7 @@ import {
   joinLines,
   xmlDeclaration,
   rootOpenTag,
+  tag,
   ublExtensionsSkeleton,
 } from '../../ubl/primitives/xml-helpers';
 import {
@@ -47,7 +48,8 @@ import { serializeDelivery } from '../../ubl/components/delivery';
 import { serializeLegalMonetaryTotal, serializeExchangeRate } from '../../ubl/components/monetary';
 import { isNonEmpty, normalizeTime } from '../../utils/formatters';
 import { resolveTaxIdType } from '../../utils/tax-id';
-import { CREDIT_NOTE_SEQ, emitInOrder } from '../../ubl/sequences/xsd-sequence';
+import { CREDIT_NOTE_SEQ, DOCUMENT_REFERENCE_SEQ, emitInOrder } from '../../ubl/sequences/xsd-sequence';
+import { UNDOCUMENTED_RETURN_KIND } from './bindings';
 
 /** Ortak sabit `TR1.2`dir; pusula paketi `TR1.2.1` ister. */
 const CUSTOMIZATION_ID = 'TR1.2.1';
@@ -96,7 +98,7 @@ export function serializeExpenseReceipt(
       joinLines(
         (input.billingReferences ?? [])
           .filter(isCompleteReference)
-          .map(reference => serializeBillingReference(reference, ind)),
+          .map(reference => serializeReturnReference(reference, ind)),
       ),
 
     AdditionalDocumentReference: () =>
@@ -233,7 +235,33 @@ function cargoBody(cargo: SimpleExpenseReceiptCargoInput | undefined): PartyBody
   };
 }
 
-/** Türü, numarası ve tarihi dolu iade bağı. */
-function isCompleteReference({ invoiceDocumentReference: reference }: BillingReferenceInput): boolean {
-  return isNonEmpty(reference.id) && isNonEmpty(reference.issueDate) && isNonEmpty(reference.schemeId);
+function isUndocumented({ invoiceDocumentReference: reference }: BillingReferenceInput): boolean {
+  return reference.schemeId === UNDOCUMENTED_RETURN_KIND;
+}
+
+/** Türü, tarihi ve (belgesiz iade dışında) numarası dolu iade bağı. */
+function isCompleteReference(billingReference: BillingReferenceInput): boolean {
+  const { id, issueDate, schemeId } = billingReference.invoiceDocumentReference;
+  return isNonEmpty(schemeId) && isNonEmpty(issueDate) && (isNonEmpty(id) || isUndocumented(billingReference));
+}
+
+/**
+ * İade bağı. Belgesiz iadede GİB `cbc:ID`yi boş değerle ister; ortak bileşen boş
+ * kimlikte hata verdiği için o blok burada kurulur. Verilen numara yazılmaz.
+ */
+function serializeReturnReference(reference: BillingReferenceInput, indent: string): string {
+  if (!isUndocumented(reference)) return serializeBillingReference(reference, indent);
+
+  const { schemeId, issueDate } = reference.invoiceDocumentReference;
+  const fields = emitInOrder(DOCUMENT_REFERENCE_SEQ, {
+    ID: () => tag('cbc:ID', { attrs: { schemeID: schemeId ?? '' } }),
+    IssueDate: () => cbcRequiredTag('IssueDate', issueDate, 'InvoiceDocumentReference'),
+  });
+  return [
+    `${indent}<cac:BillingReference>`,
+    `${indent.repeat(2)}<cac:InvoiceDocumentReference>`,
+    ...fields.map(field => `${indent.repeat(3)}${field}`),
+    `${indent.repeat(2)}</cac:InvoiceDocumentReference>`,
+    `${indent}</cac:BillingReference>`,
+  ].join('\n');
 }
