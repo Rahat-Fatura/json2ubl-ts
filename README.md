@@ -32,7 +32,7 @@ sürülebilir.
 - **20+ Fatura Tipi**: SATIS, IADE, TEVKIFAT, ISTISNA, OZELMATRAH, IHRACKAYITLI, SGK, KOMISYONCU, KONAKLAMAVERGISI, TEKNOLOJIDESTEK, YTB* vb.
 - **3 İrsaliye Profili**: TEMELIRSALIYE, HKSIRSALIYE, IDISIRSALIYE
 - **e-SMM + e-MM (v5.0.0)**: Serbest meslek makbuzu ve müstahsil makbuzu, faturayla ORTAK gövde üzerinden → [§9](#9-e-smm--serbest-meslek-makbuzu-v500) · [§10](#10-e-mm--müstahsil-makbuzu-v500)
-- **e-Gider Pusulası (v5.4.0)**: Vergiden muaf kişiden alım (`SATIS`) ve tüketiciden iade (`IADE`), onay kodu ve sağlayıcı bilgisiyle → [§11](#11-e-gider-pusulası-v540)
+- **e-Gider Pusulası (v5.4.0)**: KDV mükellefi olmayan kişiden alım (`SATIS`) ve tüketiciden iade (`IADE`), onay kodu ve sağlayıcı bilgisiyle → [§11](#11-e-gider-pusulası-v540)
 - **HKS masraf düzlemi (v5.0.0)**: Komisyoncu faturasının belge düzeyi masraf kalemleri (`documentAllowanceCharges`, 18 kapalı kod) → [§5](#hks-masraf-düzlemi-v500)
 - **3 Katmanlı Validasyon**: Ortak + Tip-bazlı + Profil-bazlı + Çapraz matris
 - **53 Schematron Kuralı**: Tam uyumluluk (UBL-TR Common + Main Schematron)
@@ -1141,7 +1141,7 @@ const { xml } = new SimpleProducerReceiptBuilder({ prettyPrint: true }).build({
 
 ## 11. e-Gider Pusulası (v5.4.0)
 
-Vergiden muaf kişiden yapılan alımda (`SATIS`) ya da fatura düzenleyemeyen kişinin
+KDV mükellefi olmayan kişiden yapılan alımda (`SATIS`) ya da fatura düzenleyemeyen kişinin
 iadesinde (`IADE`) işletmenin düzenlediği belge. Kök `CreditNote`, `ProfileID =
 GIDERPUSULASI`, `CustomizationID = TR1.2.1`.
 

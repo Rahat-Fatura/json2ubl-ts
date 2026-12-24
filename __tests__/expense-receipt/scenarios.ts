@@ -66,7 +66,7 @@ const base = (
 export const EXPENSE_RECEIPT_SCENARIOS: readonly ExpenseReceiptScenario[] = [
   {
     slug: 'a-satis-sms',
-    description: 'Vergiden muaf kişiden alım, SMS onaylı, KDV %0',
+    description: 'KDV mükellefi olmayan kişiden alım, SMS onaylı, KDV %0',
     input: base({
       type: 'SATIS',
       notes: ['İkinci el telefon alımı'],

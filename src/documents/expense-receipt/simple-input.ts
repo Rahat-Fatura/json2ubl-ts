@@ -11,7 +11,7 @@
 import type { SimplePartyInput } from '../../calculator/simple-types';
 import type { EArchiveSendMethod } from '../../ubltr/mapping/earsiv-mapping';
 
-/** `SATIS`: vergiden muaf kişiden alım. `IADE`: nihai tüketicinin iadesi. */
+/** `SATIS`: KDV mükellefi olmayan kişiden alım ya da depozitolu ambalajın geri alınması. `IADE`: nihai tüketicinin iadesi. */
 export type ExpenseReceiptType = 'SATIS' | 'IADE';
 
 /** İade edilen satışın belgesi. */

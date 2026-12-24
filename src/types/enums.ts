@@ -111,7 +111,7 @@ export enum ExpenseReceiptProfileId {
  * bu ikisi vardır, fatura tipleri buraya sızmaz.
  */
 export enum ExpenseReceiptTypeCode {
-  /** Vergiden muaf kişiden mal ya da hizmet alımı. */
+  /** KDV mükellefi olmayan kişiden mal ya da hizmet alımı; depozitolu ambalajın geri alınması da bu türdür. */
   SATIS = 'SATIS',
   /** Nihai tüketicinin iadesi. */
   IADE = 'IADE',
