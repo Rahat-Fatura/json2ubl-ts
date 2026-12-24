@@ -2,7 +2,7 @@
 
 Tüm önemli değişiklikler bu dosyada belgelenir. Format [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) 1.1.0, sürümleme [SemVer](https://semver.org/lang/tr/).
 
-## [5.4.0] — yayımlanmadı
+## [5.4.0] — 2026-12-24
 
 > **e-Gider Pusulası (`GIDERPUSULASI`, `SATIS` / `IADE`).** Var olan belgelerin
 > XML'i, tipleri ve doğrulaması değişmez.
